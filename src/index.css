@@ -3831,6 +3831,15 @@ h3 {
   grid-column: 1 / -1;
 }
 
+/* Импорт — отдельная карточка рядом с резервными копиями. */
+.settings-import {
+  grid-column: 1 / -1;
+}
+
+.settings-import .settings-link {
+  width: 100%;
+}
+
 /* Режим работы занимает всю ширину: от него зависит поведение всей CRM. */
 .settings-mode {
   grid-column: 1 / -1;

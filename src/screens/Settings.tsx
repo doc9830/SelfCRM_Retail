@@ -16,10 +16,12 @@ import { useDownload } from '../download'
 // не загромождать боковое меню. Реквизиты правит только администратор.
 
 export function Settings() {
-  const { company, user } = useApp()
+  const { company, user, can } = useApp()
   // Сервер принимает правку реквизитов только от администратора (requireAdmin),
   // поэтому и форма открывается лишь ему — иначе получим 403 после заполнения.
   const isAdmin = user.role === 'admin'
+  const canImport =
+    can('catalogManage') || can('customersManage') || can('stockAdjust')
 
   return (
     <div className="section settings-screen">
@@ -64,6 +66,28 @@ export function Settings() {
         <CompanyCard company={company} editable={isAdmin} />
         <PasswordCard />
         {isAdmin && <UpdatesCard />}
+        {canImport && (
+          <Card className="settings-card settings-import">
+            <div className="section-head">
+              <div>
+                <div className="card-title">Импорт данных</div>
+                <div className="hint-line">
+                  Загрузка товаров, клиентов и остатков из CSV или XLSX.
+                </div>
+              </div>
+            </div>
+            <a className="settings-link" href="#/import">
+              <span className="settings-link-icon">
+                <Icon name="upload" size={19} />
+              </span>
+              <span className="settings-link-text">
+                <b>Открыть импорт</b>
+                <span>Шаблоны, предпросмотр ошибок и история загрузок</span>
+              </span>
+              <Icon name="chevron-right" size={17} />
+            </a>
+          </Card>
+        )}
         {isAdmin && <BackupsCard />}
       </div>
     </div>
