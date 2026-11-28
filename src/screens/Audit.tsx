@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { api, errorText } from '../api'
+import { api } from '../api'
 import { usePagedList, useDebouncedValue } from '../usePagedList'
 import { useDownload } from '../download'
 import { ExportMenu } from '../components/ExportMenu'
@@ -29,32 +29,32 @@ interface AuditOptions {
 }
 
 const ACTION_LABELS: Record<string, string> = {
-  'auth.login': 'Вход',
-  'auth.logout': 'Выход',
+  'auth.login': 'Вход в систему',
+  'auth.logout': 'Выход из системы',
   'auth.password': 'Смена пароля',
   setup: 'Первичная настройка',
   'update.check': 'Проверка обновлений',
   'update.start': 'Запуск обновления',
   'product.create': 'Создание товара',
   'product.update': 'Изменение товара',
-  'product.revaluation': 'Переоценка',
+  'product.revaluation': 'Переоценка товаров',
   'stock.product.create': 'Приход нового товара',
-  'backup.restore': 'Восстановление из бэкапа',
+  'backup.restore': 'Восстановление из резервной копии',
   'document.create': 'Создание документа',
   'sale.create': 'Создание продажи',
   'sale.update': 'Изменение продажи',
   'sale.delete': 'Удаление продажи',
-  'sale.payment': 'Оплата',
+  'sale.payment': 'Оплата продажи',
   'sale.payment.delete': 'Удаление оплаты',
-  'sale.preorder': 'Предзаказ',
-  'sale.return': 'Возврат',
+  'sale.preorder': 'Оформление предзаказа',
+  'sale.return': 'Возврат продажи',
   'sale.fulfill': 'Выдача заказа',
   'transfer.create': 'Создание перемещения',
   'transfer.ship': 'Отправка перемещения',
   'transfer.confirm': 'Подтверждение перемещения',
   'transfer.cancel': 'Отмена перемещения',
-  'shift.open': 'Открытие смены',
-  'shift.close': 'Закрытие смены',
+  'shift.open': 'Открытие кассовой смены',
+  'shift.close': 'Закрытие кассовой смены',
   'cash.operation': 'Кассовая операция',
   'promo.create': 'Создание промокода',
   'promo.update': 'Изменение промокода',
@@ -66,37 +66,100 @@ const ACTION_LABELS: Record<string, string> = {
   'user.delete': 'Удаление пользователя',
   'point.create': 'Создание точки',
   'point.update': 'Изменение точки',
-  'settings.company': 'Реквизиты компании',
-  'settings.update': 'Настройки CRM',
+  'settings.company': 'Изменение реквизитов компании',
+  'settings.update': 'Изменение настроек CRM',
   'fiscal.device.create': 'Добавление ККТ',
   'fiscal.device.update': 'Изменение ККТ',
   'fiscal.device.delete': 'Удаление ККТ',
-  'fiscal.test': 'Тест ККТ',
+  'fiscal.test': 'Проверка ККТ',
   'fiscal.receipt': 'Действие с чеком',
   'fiscal.queue': 'Обработка очереди ККТ',
   'api.mutation': 'Изменение данных',
 }
 
+const ENTITY_LABELS: Record<string, string> = {
+  session: 'Сессия',
+  product: 'Товар',
+  sale: 'Продажа',
+  document: 'Документ',
+  customer: 'Клиент',
+  user: 'Пользователь',
+  point: 'Точка',
+  transfer: 'Перемещение',
+  promo: 'Промокод',
+  settings: 'Настройки',
+  backup: 'Резервная копия',
+  fiscal: 'ККТ',
+  shift: 'Кассовая смена',
+  cash: 'Касса',
+  update: 'Обновление',
+  api: 'Система',
+}
+
+const ENTITY_OPTIONS = Object.entries(ENTITY_LABELS).map(([value, label]) => ({ value, label }))
+
 function actionLabel(action: string): string {
-  return ACTION_LABELS[action] ?? action
+  return ACTION_LABELS[action] ?? 'Системное действие'
+}
+
+function entityLabel(entity: string): string {
+  return ENTITY_LABELS[entity] ?? 'Запись'
+}
+
+function parseDetails(value: string): Record<string, unknown> | null {
+  try {
+    const parsed: unknown = JSON.parse(value)
+    return parsed && typeof parsed === 'object' && !Array.isArray(parsed)
+      ? (parsed as Record<string, unknown>)
+      : null
+  } catch {
+    return null
+  }
+}
+
+function firstText(...values: unknown[]): string {
+  for (const value of values) {
+    if (typeof value === 'string' && value.trim()) return value.trim()
+  }
+  return ''
+}
+
+function subjectFor(item: AuditRecord): string {
+  if (item.action.startsWith('auth.')) return ''
+  const details = parseDetails(item.details)
+  const body = details?.body
+  const record = body && typeof body === 'object' && !Array.isArray(body)
+    ? (body as Record<string, unknown>)
+    : null
+  const name = firstText(record?.name, record?.title, record?.login, record?.number, record?.customerName)
+  if (!name) return item.entity ? entityLabel(item.entity) : ''
+  return `${entityLabel(item.entity)} «${name}»`
+}
+
+function failureMessage(item: AuditRecord): string {
+  if (item.result === 'success') return ''
+  const details = parseDetails(item.details)
+  return firstText(details?.message)
+}
+
+function formatParts(value: string): { date: string; time: string } {
+  const parsed = new Date(value)
+  if (Number.isNaN(parsed.getTime())) return { date: value, time: '' }
+  return {
+    date: parsed.toLocaleDateString('ru-RU', { day: '2-digit', month: '2-digit', year: 'numeric' }),
+    time: parsed.toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit', second: '2-digit' }),
+  }
 }
 
 function formatDate(value: string): string {
-  const date = new Date(value)
-  if (Number.isNaN(date.getTime())) return value
-  return date.toLocaleString('ru-RU', {
-    day: '2-digit',
-    month: '2-digit',
-    year: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
-    second: '2-digit',
-  })
+  const parts = formatParts(value)
+  return [parts.date, parts.time].filter(Boolean).join(', ')
 }
 
 export function Audit() {
   const [search, setSearch] = useState('')
   const [action, setAction] = useState('')
+  const [entity, setEntity] = useState('')
   const [userId, setUserId] = useState('')
   const [pointId, setPointId] = useState('')
   const [result, setResult] = useState('')
@@ -126,20 +189,22 @@ export function Audit() {
     () => ({
       search: debouncedSearch || undefined,
       action: action || undefined,
+      entity: entity || undefined,
       userId: userId || undefined,
       pointId: pointId || undefined,
       result: result || undefined,
       from: from ? `${from}T00:00:00.000Z` : undefined,
       to: to ? `${to}T23:59:59.999Z` : undefined,
     }),
-    [debouncedSearch, action, userId, pointId, result, from, to],
+    [debouncedSearch, action, entity, userId, pointId, result, from, to],
   )
   const list = usePagedList<AuditRecord>({ path: '/audit', params, pageSize: 50 })
 
-  const hasFilters = Boolean(search || action || userId || pointId || result || from || to)
+  const hasFilters = Boolean(search || action || entity || userId || pointId || result || from || to)
   const clear = (): void => {
     setSearch('')
     setAction('')
+    setEntity('')
     setUserId('')
     setPointId('')
     setResult('')
@@ -172,14 +237,25 @@ export function Audit() {
       </div>
 
       <Card className="audit-filters">
+        <div className="audit-filters-head">
+          <div>
+            <strong>Фильтры</strong>
+            <span className="muted small">Сузьте список по сотруднику, действию или периоду</span>
+          </div>
+          <Button variant="secondary" size="sm" onClick={clear} disabled={!hasFilters}>
+            Сбросить
+          </Button>
+        </div>
         <div className="audit-filters-grid">
-          <Field label="Поиск">
-            <Input
-              value={search}
-              onChange={(event) => setSearch(event.target.value)}
-              placeholder="Пользователь, действие, объект, детали"
-            />
-          </Field>
+          <div className="audit-filter-search">
+            <Field label="Поиск">
+              <Input
+                value={search}
+                onChange={(event) => setSearch(event.target.value)}
+                placeholder="Имя, действие, объект или детали"
+              />
+            </Field>
+          </div>
           <Field label="Действие">
             <Select
               value={action}
@@ -191,6 +267,13 @@ export function Audit() {
                   label: actionLabel(item),
                 })),
               ]}
+            />
+          </Field>
+          <Field label="Объект">
+            <Select
+              value={entity}
+              onChange={setEntity}
+              options={[{ value: '', label: 'Все объекты' }, ...ENTITY_OPTIONS]}
             />
           </Field>
           <Field label="Пользователь">
@@ -218,7 +301,7 @@ export function Audit() {
               value={result}
               onChange={setResult}
               options={[
-                { value: '', label: 'Все' },
+                { value: '', label: 'Все результаты' },
                 { value: 'success', label: 'Успешно' },
                 { value: 'failure', label: 'Ошибка' },
               ]}
@@ -230,11 +313,6 @@ export function Audit() {
           <Field label="По дату">
             <Input type="date" value={to} onChange={(event) => setTo(event.target.value)} />
           </Field>
-          <div className="audit-filters-actions">
-            <Button variant="secondary" onClick={clear} disabled={!hasFilters}>
-              Сбросить
-            </Button>
-          </div>
         </div>
       </Card>
 
@@ -254,48 +332,40 @@ export function Audit() {
           }
         />
       ) : (
-        <Card className="table-card">
-          <div className="table-wrap">
-            <table>
-              <thead>
-                <tr>
-                  <th>Дата и время</th>
-                  <th>Пользователь</th>
-                  <th>Действие</th>
-                  <th>Объект</th>
-                  <th>Точка</th>
-                  <th>Результат</th>
-                  <th />
-                </tr>
-              </thead>
-              <tbody>
-                {list.items.map((item) => (
-                  <tr key={item.id}>
-                    <td className="nowrap">{formatDate(item.createdAt)}</td>
-                    <td>{item.userLogin || '—'}</td>
-                    <td>
-                      <div>{actionLabel(item.action)}</div>
-                      <div className="muted small">{item.action}</div>
-                    </td>
-                    <td>
-                      {item.entity || '—'}
-                      {item.entityId ? <div className="muted small">{item.entityId}</div> : null}
-                    </td>
-                    <td>{item.pointName || '—'}</td>
-                    <td>
-                      <Badge tone={item.result === 'success' ? 'green' : 'red'}>
-                        {item.result === 'success' ? 'Успешно' : 'Ошибка'}
-                      </Badge>
-                    </td>
-                    <td className="nowrap">
-                      <Button variant="ghost" size="sm" onClick={() => setSelected(item)}>
-                        Детали
-                      </Button>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+        <Card className="audit-list-card">
+          <div className="audit-list">
+            {list.items.map((item) => {
+              const when = formatParts(item.createdAt)
+              const subject = subjectFor(item)
+              const message = failureMessage(item)
+              return (
+                <article className="audit-row" key={item.id}>
+                  <div className="audit-when">
+                    <div className="audit-date">{when.date}</div>
+                    <div className="audit-time">{when.time}</div>
+                  </div>
+                  <div className="audit-event">
+                    <div className="audit-event-top">
+                      <span className="audit-action">{actionLabel(item.action)}</span>
+                    </div>
+                    {subject && <div className="audit-subject">{subject}</div>}
+                    <div className="audit-meta">
+                      <span>Пользователь: {item.userLogin || 'Система'}</span>
+                      {item.pointName && <span>Точка: {item.pointName}</span>}
+                    </div>
+                    {message && <div className="audit-message">{message}</div>}
+                  </div>
+                  <div className="audit-row-actions">
+                    <Badge tone={item.result === 'success' ? 'green' : 'red'}>
+                      {item.result === 'success' ? 'Успешно' : 'Ошибка'}
+                    </Badge>
+                    <Button variant="secondary" size="sm" onClick={() => setSelected(item)}>
+                      Подробнее
+                    </Button>
+                  </div>
+                </article>
+              )
+            })}
           </div>
           <Pagination
             page={list.page}
@@ -309,7 +379,7 @@ export function Audit() {
       )}
 
       {selected && (
-        <Modal title="Детали события" onClose={() => setSelected(null)} wide>
+        <Modal title="Событие журнала" onClose={() => setSelected(null)} wide>
           <AuditDetails item={selected} />
         </Modal>
       )}
@@ -318,42 +388,49 @@ export function Audit() {
 }
 
 function AuditDetails({ item }: { item: AuditRecord }) {
-  let details = item.details
-  try {
-    details = JSON.stringify(JSON.parse(item.details), null, 2)
-  } catch {
-    // Показываем исходную строку, если JSON повреждён.
+  const details = parseDetails(item.details)
+  let formatted = item.details
+  if (details) {
+    try {
+      formatted = JSON.stringify(details, null, 2)
+    } catch {
+      // Оставляем исходную строку, если JSON не удалось отформатировать.
+    }
   }
+  const subject = subjectFor(item)
   return (
     <div className="audit-details">
+      <div className="audit-details-head">
+        <div>
+          <h3>{actionLabel(item.action)}</h3>
+          {subject && <div className="audit-subject">{subject}</div>}
+        </div>
+        <Badge tone={item.result === 'success' ? 'green' : 'red'}>
+          {item.result === 'success' ? 'Успешно' : 'Ошибка'}
+        </Badge>
+      </div>
       <dl className="details-list">
-        <dt>Дата</dt>
+        <dt>Дата и время</dt>
         <dd>{formatDate(item.createdAt)}</dd>
         <dt>Пользователь</dt>
-        <dd>{item.userLogin || '—'}</dd>
-        <dt>Действие</dt>
-        <dd>
-          {actionLabel(item.action)} <span className="muted">({item.action})</span>
-        </dd>
-        <dt>Объект</dt>
-        <dd>
-          {item.entity || '—'}
-          {item.entityId ? ` · ${item.entityId}` : ''}
-        </dd>
+        <dd>{item.userLogin || 'Система'}</dd>
         <dt>Точка</dt>
-        <dd>{item.pointName || '—'}</dd>
-        <dt>Результат</dt>
-        <dd>
-          <Badge tone={item.result === 'success' ? 'green' : 'red'}>
-            {item.result === 'success' ? 'Успешно' : 'Ошибка'}
-          </Badge>
-        </dd>
-        <dt>IP</dt>
-        <dd>{item.ip || '—'}</dd>
+        <dd>{item.pointName || 'Не указана'}</dd>
+        <dt>IP-адрес</dt>
+        <dd>{item.ip || 'Не указан'}</dd>
         <dt>Браузер</dt>
-        <dd className="audit-user-agent">{item.userAgent || '—'}</dd>
+        <dd className="audit-user-agent">{item.userAgent || 'Не указан'}</dd>
       </dl>
-      <pre>{details}</pre>
+      {failureMessage(item) && <div className="audit-message">{failureMessage(item)}</div>}
+      <details className="audit-technical">
+        <summary>Технические данные</summary>
+        <div className="audit-technical-meta">
+          <span>Код действия: {item.action}</span>
+          <span>Тип объекта: {item.entity || '—'}</span>
+          <span>ID объекта: {item.entityId || '—'}</span>
+        </div>
+        <pre>{formatted}</pre>
+      </details>
     </div>
   )
 }

@@ -5798,27 +5798,145 @@ h3 {
   color: var(--danger-strong);
 }
 
-/* Журнал действий: фильтры и просмотр деталей события. */
+/* Журнал действий: фильтры, список событий и детали. */
 .audit-filters {
+  margin-bottom: 18px;
+  padding: 20px 22px;
+}
+
+.audit-filters-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
   margin-bottom: 16px;
+}
+
+.audit-filters-head > div {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
 }
 
 .audit-filters-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
-  gap: 12px;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px 16px;
   align-items: end;
 }
 
-.audit-filters-actions {
+.audit-filter-search {
+  grid-column: span 2;
+}
+
+.audit-list-card {
+  padding: 0;
+  overflow: hidden;
+}
+
+.audit-list {
   display: flex;
-  align-items: end;
+  flex-direction: column;
+}
+
+.audit-row {
+  display: grid;
+  grid-template-columns: 132px minmax(0, 1fr) auto;
+  gap: 20px;
+  align-items: start;
+  padding: 18px 22px;
+  border-bottom: 1px solid var(--border);
+}
+
+.audit-row:last-child {
+  border-bottom: 0;
+}
+
+.audit-row:hover {
+  background: var(--surface-2);
+}
+
+.audit-when {
+  padding-top: 2px;
+}
+
+.audit-date {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.audit-time {
+  margin-top: 3px;
+  color: var(--text-muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.audit-event {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.audit-event-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.audit-action {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.audit-subject {
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+.audit-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  color: var(--text-muted);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+.audit-message {
+  color: var(--danger-strong);
+  font-size: 12px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.audit-row-actions {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 8px;
+}
+
+.audit-details-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 16px;
+}
+
+.audit-details-head h3 {
+  margin: 0 0 4px;
+  font-size: 16px;
 }
 
 .audit-details .details-list {
   display: grid;
-  grid-template-columns: 130px 1fr;
-  gap: 6px 12px;
+  grid-template-columns: 120px minmax(0, 1fr);
+  gap: 8px 14px;
   margin: 0 0 14px;
   font-size: 13px;
 }
@@ -5829,7 +5947,38 @@ h3 {
 
 .audit-details .details-list dd {
   margin: 0;
-  word-break: break-word;
+  overflow-wrap: anywhere;
+}
+
+.audit-details .audit-message {
+  margin-bottom: 14px;
+  padding: 10px 12px;
+  border: 1px solid rgba(220, 38, 38, 0.25);
+  border-radius: 8px;
+  background: rgba(220, 38, 38, 0.06);
+}
+
+.audit-technical {
+  margin-top: 4px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+}
+
+.audit-technical summary {
+  color: var(--text-muted);
+  cursor: pointer;
+  font-size: 13px;
+  user-select: none;
+}
+
+.audit-technical-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 12px 0;
+  color: var(--text-muted);
+  font-size: 12px;
+  overflow-wrap: anywhere;
 }
 
 .audit-details pre {
@@ -5846,5 +5995,64 @@ h3 {
 }
 
 .audit-user-agent {
-  word-break: break-all;
+  word-break: break-word;
+}
+
+@media (max-width: 900px) {
+  .audit-filters-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .audit-filter-search {
+    grid-column: span 2;
+  }
+
+  .audit-row {
+    grid-template-columns: 108px minmax(0, 1fr);
+    gap: 16px;
+  }
+
+  .audit-row-actions {
+    grid-column: 2;
+    flex-direction: row;
+    align-items: center;
+    justify-content: flex-start;
+  }
+}
+
+@media (max-width: 640px) {
+  .audit-filters {
+    padding: 16px;
+  }
+
+  .audit-filters-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .audit-filter-search {
+    grid-column: auto;
+  }
+
+  .audit-row {
+    grid-template-columns: 1fr;
+    gap: 8px;
+    padding: 16px;
+  }
+
+  .audit-when {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+    padding-top: 0;
+  }
+
+  .audit-time {
+    margin-top: 0;
+  }
+
+  .audit-row-actions {
+    grid-column: auto;
+    width: 100%;
+    justify-content: space-between;
+  }
 }
