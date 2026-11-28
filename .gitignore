@@ -8,6 +8,11 @@ coverage/
 # Данные приложения и резервные копии
 data/*
 !data/.gitkeep
+# Обмен с host-updater: запросы и статус живут только на сервере
+updates/*
+!updates/.gitkeep
+updates/request/
+updates/status/
 backups/
 restore-backups/
 *.db
@@ -31,3 +36,5 @@ restore-backups/
 Thumbs.db
 .idea/
 .vscode/
+__pycache__/
+*.pyc

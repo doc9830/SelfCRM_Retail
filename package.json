@@ -1,7 +1,7 @@
 {
   "name": "selfcrm-retail",
   "private": true,
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "SelfCRM Retail — браузерная CRM для ритейла: касса и продажи, клиенты, торговые точки, склады, перемещения, права пользователей, печать документов и чеков",
   "license": "UNLICENSED",
   "type": "module",
@@ -34,6 +34,7 @@
     "build:client": "vite build",
     "build:server": "tsc -p tsconfig.server.json",
     "start": "node server-dist/server/index.js",
+    "update-cli": "node server-dist/server/update-cli.js",
     "setup": "npm run build:server && node server-dist/server/setup-cli.js",
     "typecheck": "tsc --noEmit && tsc -p tsconfig.server.json --noEmit",
     "test": "vitest run",

@@ -1,13 +1,14 @@
 import { mkdirSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
+import { SCHEMA_VERSION } from '../shared/version.js'
 
 // Хранилище — SQLite из стандартной библиотеки Node (node:sqlite).
 // Нативных зависимостей нет: образ собирается на любой машине без компилятора,
 // а файл базы лежит в томе Docker и переносится копированием.
 export type Database = DatabaseSync
 
-export const SCHEMA_VERSION = 10
+export { SCHEMA_VERSION }
 
 // Поиск по русским именам нельзя отдать SQLite LIKE: встроенный lower()
 // меняет регистр только у латиницы. Небольшая функция сравнивает строки в JS:
@@ -376,6 +377,21 @@ function migrate(db: DatabaseSync): void {
     CREATE INDEX IF NOT EXISTS fiscal_receipts_sale ON fiscal_receipts(sale_id, created_at DESC);
     CREATE INDEX IF NOT EXISTS fiscal_receipts_device ON fiscal_receipts(device_id, created_at DESC);
     CREATE INDEX IF NOT EXISTS fiscal_receipts_status ON fiscal_receipts(status, created_at);
+
+    -- Журнал запросов на обновление. Сам updater работает на хосте и не
+    -- имеет доступа к базе, поэтому здесь фиксируется только то, кто и когда
+    -- попросил проверку или установку. Это нужно для аудита действий
+    -- администратора.
+    CREATE TABLE IF NOT EXISTS update_events (
+      id TEXT PRIMARY KEY,
+      user_id TEXT REFERENCES users(id) ON DELETE SET NULL,
+      action TEXT NOT NULL,
+      version TEXT NOT NULL DEFAULT '',
+      result TEXT NOT NULL,
+      message TEXT NOT NULL DEFAULT '',
+      created_at TEXT NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS update_events_created ON update_events(created_at DESC);
   `)
 
   // Колонки добавляются отдельно: базы прежних версий уже существуют,

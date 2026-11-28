@@ -1,0 +1,21 @@
+{
+  "project_dir": "/opt/selfcrm/app",
+  "compose_file": "docker-compose.yml",
+  "container_name": "selfcrm-retail",
+  "image_repository": "ghcr.io/doc9830/selfcrm-retail",
+  "data_dir": "/opt/selfcrm/app/data",
+  "db_file": "/opt/selfcrm/app/data/selfcrm-retail.db",
+  "backup_dir": "/opt/selfcrm/app/data/backups",
+  "updates_dir": "/opt/selfcrm/app/updates",
+  "manifest_url": "https://github.com/doc9830/SelfCRM_Retail/releases/latest/download/update.json",
+  "manifest_signature_url": "https://github.com/doc9830/SelfCRM_Retail/releases/latest/download/update.json.sig",
+  "public_key": "/etc/selfcrm/release-public.pem",
+  "health_url": "",
+  "health_insecure": true,
+  "uid": 1000,
+  "gid": 1000,
+  "min_free_mb": 512,
+  "backup_keep": 10,
+  "state_file": "/var/lib/selfcrm-updater/state.json",
+  "log_file": "/var/log/selfcrm-updater.log"
+}

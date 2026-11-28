@@ -31,6 +31,15 @@ export interface ServerConfig {
   // запуске и печатает в лог: так открытый в интернет экземпляр нельзя
   // «занять» первым же посетителем мастера настройки.
   setupToken?: string | null
+  // Обновления разрешены только явно. По умолчанию приложение ничего не
+  // пишет в каталог запросов и не показывает кнопку установки.
+  allowUpdates?: boolean
+  // Каталог обмена с host-updater: request/ пишет приложение, status/ читает.
+  // В Docker сюда монтируется отдельный том, не /data.
+  updatesDir?: string
+  // Минимум свободного места (МБ) для запуска обновления. Проверяется и в
+  // приложении, и в updater перед остановкой контейнера.
+  updateMinFreeMb?: number
 }
 
 export interface TlsConfig {
@@ -94,6 +103,11 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): ServerConfig {
     backupIntervalHours: positiveNumber(env.SELCRM_BACKUP_INTERVAL_HOURS, 24),
     backupKeep: Math.trunc(positiveNumber(env.SELCRM_BACKUP_KEEP, 7)),
     setupToken: env.SELCRM_SETUP_TOKEN?.trim() || null,
+    allowUpdates: ['1', 'true', 'yes'].includes(
+      (env.SELCRM_ALLOW_UPDATES ?? '').trim().toLowerCase(),
+    ),
+    updatesDir: env.SELCRM_UPDATES_DIR?.trim() ? resolve(env.SELCRM_UPDATES_DIR.trim()) : undefined,
+    updateMinFreeMb: Math.trunc(positiveNumber(env.SELCRM_UPDATE_MIN_FREE_MB, 512)),
   }
 }
 

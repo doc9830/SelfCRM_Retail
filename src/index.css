@@ -4069,6 +4069,212 @@ h3 {
   font-size: 12px;
 }
 
+/* ---- Обновления ---- */
+
+.settings-updates {
+  grid-column: 1 / -1;
+}
+
+.settings-update-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 20px;
+  margin-bottom: 12px;
+  color: var(--text-muted);
+  font-size: 13px;
+}
+
+.settings-update-meta strong {
+  color: var(--text);
+}
+
+.settings-update-disabled {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: var(--surface-2);
+  color: var(--text-muted);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.settings-update-disabled svg {
+  flex: 0 0 auto;
+  margin-top: 1px;
+}
+
+.settings-update-disabled code {
+  padding: 1px 5px;
+  border-radius: 5px;
+  background: var(--surface);
+  color: var(--text);
+  font-size: 12px;
+}
+
+.settings-update-progress {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 12px;
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: var(--primary-soft);
+}
+
+.settings-update-progress-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  color: var(--primary-strong);
+  font-weight: 700;
+}
+
+.settings-update-bar {
+  height: 7px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--primary) 18%, transparent);
+}
+
+.settings-update-bar span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--primary);
+  transition: width 0.4s ease;
+}
+
+.settings-update-available {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface-2);
+}
+
+.settings-update-version {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 14px;
+}
+
+.settings-update-version-title {
+  margin-bottom: 3px;
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.settings-update-notes {
+  max-height: 220px;
+  overflow: auto;
+  padding: 10px 12px;
+  border-radius: 9px;
+  background: var(--surface);
+  color: var(--text-muted);
+  font-size: 12.5px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+}
+
+.settings-update-install {
+  display: grid;
+  grid-template-columns: minmax(220px, 1fr) auto;
+  align-items: end;
+  gap: 10px;
+}
+
+.settings-update-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 12px;
+}
+
+.settings-update-done {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 12px;
+  padding: 11px 12px;
+  border-radius: 10px;
+  background: var(--success-soft);
+  color: var(--success);
+  font-size: 13px;
+}
+
+.settings-update-done > span {
+  flex: 1;
+}
+
+.settings-update-history {
+  margin-top: 14px;
+  border-top: 1px solid var(--border);
+  padding-top: 10px;
+  font-size: 13px;
+}
+
+.settings-update-history summary {
+  cursor: pointer;
+  color: var(--text-muted);
+}
+
+.settings-update-history ul {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  margin: 10px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.settings-update-history li {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 7px 9px;
+  border-radius: 8px;
+  background: var(--surface-2);
+}
+
+.update-banner {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 12px;
+  padding: 9px 12px;
+  border: 1px solid color-mix(in srgb, var(--primary) 35%, var(--border));
+  border-radius: 10px;
+  background: var(--primary-soft);
+  color: var(--primary-strong);
+  font-size: 13px;
+}
+
+.update-banner > svg {
+  flex: 0 0 auto;
+}
+
+.update-banner-active {
+  border-color: color-mix(in srgb, var(--warning) 45%, var(--border));
+  background: var(--warning-soft);
+  color: #92400e;
+}
+
+.update-banner-text {
+  flex: 1;
+  min-width: 0;
+}
+
+.update-banner-close {
+  flex: 0 0 auto;
+}
+
 @media (max-width: 980px) {
   .settings-grid,
   .settings-links {
@@ -4109,6 +4315,22 @@ h3 {
 
   .settings-restore-row > .btn {
     width: 100%;
+  }
+
+  .settings-update-install {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .settings-update-version {
+    flex-direction: column;
+  }
+
+  .update-banner {
+    flex-wrap: wrap;
+  }
+
+  .update-banner-text {
+    flex-basis: calc(100% - 34px);
   }
 }
 

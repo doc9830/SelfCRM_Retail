@@ -19,6 +19,11 @@ COPY public ./public
 RUN npm run build && npm prune --omit=dev
 
 FROM node:22-slim AS runtime
+ARG APP_VERSION=dev
+LABEL org.opencontainers.image.title="SelfCRM Retail" \
+      org.opencontainers.image.description="Браузерная CRM для ритейла: касса, склад, клиенты и отчёты" \
+      org.opencontainers.image.source="https://github.com/doc9830/SelfCRM_Retail" \
+      org.opencontainers.image.version="${APP_VERSION}"
 ENV NODE_ENV=production \
     PORT=3000 \
     HOST=0.0.0.0 \

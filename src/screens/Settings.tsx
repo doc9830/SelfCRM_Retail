@@ -1,7 +1,12 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { api, errorText } from '../api'
 import { useApp } from '../context'
-import type { AppSettings, CompanyInfo } from '../../shared/types.js'
+import type {
+  AppSettings,
+  CompanyInfo,
+  UpdateHistoryItem,
+  UpdateStatus,
+} from '../../shared/types.js'
 import { Icon } from '../components/Icons'
 import { Badge, Button, Card, ErrorNote, Field, Input, cx } from '../components/ui'
 import { useDownload } from '../download'
@@ -58,6 +63,7 @@ export function Settings() {
         <WorkModeCard />
         <CompanyCard company={company} editable={isAdmin} />
         <PasswordCard />
+        {isAdmin && <UpdatesCard />}
         {isAdmin && <BackupsCard />}
       </div>
     </div>
@@ -279,6 +285,324 @@ function CompanyCard({ company, editable }: { company: CompanyInfo; editable: bo
 }
 
 
+
+// Обновления. Приложение не умеет менять само себя: кнопка лишь просит
+// host-updater (systemd на сервере) скачать подписанный релиз и перезапустить
+// контейнер. Поэтому здесь нет ни выбора файла, ни пути к Docker.
+const ACTIVE_UPDATE_PHASES: UpdateStatus['phase'][] = [
+  'checking',
+  'downloading',
+  'preflight',
+  'backing_up',
+  'stopping',
+  'migrating',
+  'starting',
+]
+
+const UPDATE_PHASE_LABEL: Record<UpdateStatus['phase'], string> = {
+  idle: 'Готово к проверке',
+  checking: 'Проверяем обновления',
+  available: 'Доступно обновление',
+  downloading: 'Скачиваем образ',
+  preflight: 'Проверяем совместимость',
+  backing_up: 'Снимаем резервную копию',
+  stopping: 'Останавливаем кассу',
+  migrating: 'Обновляем базу',
+  starting: 'Запускаем новую версию',
+  done: 'Обновление установлено',
+  failed: 'Ошибка обновления',
+  rolled_back: 'Выполнен откат',
+}
+
+const UPDATE_PHASE_TONE: Record<
+  UpdateStatus['phase'],
+  'neutral' | 'blue' | 'green' | 'red' | 'amber'
+> = {
+  idle: 'neutral',
+  checking: 'blue',
+  available: 'amber',
+  downloading: 'blue',
+  preflight: 'blue',
+  backing_up: 'blue',
+  stopping: 'amber',
+  migrating: 'amber',
+  starting: 'blue',
+  done: 'green',
+  failed: 'red',
+  rolled_back: 'red',
+}
+
+function updateDate(value: string | null): string {
+  if (!value) return ''
+  const date = new Date(value)
+  return Number.isNaN(date.getTime()) ? '' : date.toLocaleString('ru-RU')
+}
+
+function UpdatesCard() {
+  const [status, setStatus] = useState<UpdateStatus | null>(null)
+  const [history, setHistory] = useState<UpdateHistoryItem[] | null>(null)
+  const [showHistory, setShowHistory] = useState(false)
+  const [password, setPassword] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const [notice, setNotice] = useState('')
+
+  const active = status ? ACTIVE_UPDATE_PHASES.includes(status.phase) : false
+
+  // Пока идёт установка, сервер перезапускается и часть запросов будет
+  // падать. Это нормально: карточка просто повторит запрос через несколько
+  // секунд и покажет новый статус.
+  useEffect(() => {
+    let stopped = false
+    async function load(silent: boolean) {
+      try {
+        const next = await api.get<UpdateStatus>('/update/status')
+        if (!stopped) setStatus(next)
+      } catch (caught) {
+        if (!stopped && !silent) setError(errorText(caught))
+      }
+    }
+    void load(false)
+    const timer = window.setInterval(() => void load(true), active ? 4000 : 30000)
+    return () => {
+      stopped = true
+      window.clearInterval(timer)
+    }
+  }, [active])
+
+  useEffect(() => {
+    if (!showHistory || history) return
+    let stopped = false
+    api
+      .get<UpdateHistoryItem[]>('/update/history')
+      .then((items) => {
+        if (!stopped) setHistory(items)
+      })
+      .catch((caught) => {
+        if (!stopped) setError(errorText(caught))
+      })
+    return () => {
+      stopped = true
+    }
+  }, [showHistory, history])
+
+  async function check() {
+    setBusy(true)
+    setError('')
+    setNotice('')
+    try {
+      const next = await api.post<UpdateStatus>('/update/check')
+      setStatus(next)
+      setNotice('Запрос на проверку отправлен. Результат появится через несколько секунд.')
+    } catch (caught) {
+      setError(errorText(caught))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function install() {
+    if (!status?.available) return
+    if (!password) {
+      setError('Введите свой пароль: установка перезапустит сервер.')
+      return
+    }
+    const confirmed = window.confirm(
+      `Установить версию ${status.available.version}?\n\n` +
+        'Сервер ненадолго остановится, база будет обновлена, после чего страница перезагрузится. ' +
+        'Перед обновлением автоматически снимается резервная копия.\n\n' +
+        'Открытые кассовые смены и очередь чеков ККТ должны быть закрыты.',
+    )
+    if (!confirmed) return
+    setBusy(true)
+    setError('')
+    setNotice('')
+    try {
+      const next = await api.post<UpdateStatus>('/update/start', {
+        password,
+        version: status.available.version,
+      })
+      setPassword('')
+      setStatus(next)
+      setNotice('Установка запущена. Не закрывайте вкладку: через несколько секунд страница перезагрузится.')
+    } catch (caught) {
+      setError(errorText(caught))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const available = status?.available ?? null
+  const installed = status?.phase === 'done'
+
+  return (
+    <Card className="settings-card settings-updates">
+      <div className="section-head">
+        <div>
+          <div className="card-title">
+            Обновления{' '}
+            {status && <Badge tone={UPDATE_PHASE_TONE[status.phase]}>{UPDATE_PHASE_LABEL[status.phase]}</Badge>}
+          </div>
+          <div className="hint-line">
+            Обновление ставится целиком новым образом: приложение не меняет собственные файлы.
+            Перед установкой проверяются подпись релиза, свободное место и совместимость базы.
+          </div>
+        </div>
+      </div>
+
+      {!status ? (
+        <div className="hint-line">Загружаем состояние обновлений…</div>
+      ) : !status.enabled ? (
+        <div className="settings-update-disabled">
+          <Icon name="lock" size={18} />
+          <span>
+            Автообновление выключено на этом сервере. Включите <code>SELCRM_ALLOW_UPDATES=1</code> и
+            смонтируйте каталог обновлений после установки host-updater — см. раздел
+            «Обновление» в README.
+          </span>
+        </div>
+      ) : (
+        <>
+          <div className="settings-update-meta">
+            <span>
+              Установлено: <strong>SelfCRM Retail {status.currentVersion}</strong>
+            </span>
+            <span>Схема базы: {status.schemaVersion}</span>
+            {status.checkedAt && <span>Проверено: {updateDate(status.checkedAt)}</span>}
+          </div>
+
+          {active && (
+            <div className="settings-update-progress" role="status">
+              <div className="settings-update-progress-head">
+                <span>{UPDATE_PHASE_LABEL[status.phase]}…</span>
+                {status.progress !== null && <span>{status.progress}%</span>}
+              </div>
+              <div className="settings-update-bar">
+                <span style={{ width: `${status.progress ?? 35}%` }} />
+              </div>
+              <div className="hint-line">
+                Не закрывайте сервер и не начинайте продажи. Обычно обновление занимает от
+                нескольких секунд до минуты.
+              </div>
+            </div>
+          )}
+
+          {status.message && !active && <div className="hint-line">{status.message}</div>}
+          {status.error && <ErrorNote>{status.error}</ErrorNote>}
+
+          {available ? (
+            <div className="settings-update-available">
+              <div className="settings-update-version">
+                <div>
+                  <div className="settings-update-version-title">
+                    Доступна версия {available.version}
+                  </div>
+                  <div className="hint-line">
+                    {updateDate(available.publishedAt) && `Опубликовано: ${updateDate(available.publishedAt)}. `}
+                    {available.minVersion && `Минимальная текущая версия: ${available.minVersion}.`}
+                  </div>
+                </div>
+                <a
+                  className="btn btn-secondary btn-sm"
+                  href={available.releaseUrl || '#'}
+                  target="_blank"
+                  rel="noreferrer"
+                  aria-disabled={!available.releaseUrl}
+                >
+                  <Icon name="doc" size={16} />
+                  Что нового
+                </a>
+              </div>
+              {available.notes && <div className="settings-update-notes">{available.notes}</div>}
+
+              <div className="settings-update-install">
+                <Field label="Подтвердите паролем" hint="Пароль этого администратора">
+                  <Input
+                    type="password"
+                    value={password}
+                    onChange={(event) => setPassword(event.target.value)}
+                    autoComplete="current-password"
+                    placeholder="••••••••"
+                    disabled={busy || active}
+                  />
+                </Field>
+                <Button
+                  icon="download"
+                  onClick={() => void install()}
+                  disabled={busy || active || !password || !available.releaseUrl}
+                >
+                  {busy ? 'Отправляем…' : `Установить ${available.version}`}
+                </Button>
+              </div>
+              <div className="hint-line">
+                Установка заблокирована, если открыта кассовая смена или в очереди ККТ есть
+                непроведённые чеки. Перед миграцией автоматически снимается резервная копия.
+              </div>
+            </div>
+          ) : (
+            <div className="settings-update-actions">
+              <Button icon="refresh" onClick={() => void check()} disabled={busy || active}>
+                {busy ? 'Проверяем…' : 'Проверить обновления'}
+              </Button>
+              <span className="field-hint">
+                Проверка не останавливает кассу и не меняет файлы.
+              </span>
+            </div>
+          )}
+
+          {installed && (
+            <div className="settings-update-done" role="status">
+              <Icon name="check" size={18} />
+              <span>Версия {status.currentVersion} установлена. Перезагрузите страницу, чтобы обновить интерфейс.</span>
+              <Button icon="refresh" onClick={() => window.location.reload()}>
+                Перезагрузить
+              </Button>
+            </div>
+          )}
+
+          {available && !active && (
+            <div className="settings-update-actions">
+              <Button icon="refresh" onClick={() => void check()} disabled={busy}>
+                Проверить ещё раз
+              </Button>
+            </div>
+          )}
+
+          {notice && <div className="settings-mode-note" role="status"><Icon name="check" size={17} /><span>{notice}</span></div>}
+
+          <details
+            className="settings-update-history"
+            open={showHistory}
+            onToggle={(event) => setShowHistory((event.currentTarget as HTMLDetailsElement).open)}
+          >
+            <summary>Журнал проверок и установок</summary>
+            {!history ? (
+              <div className="hint-line">Загружаем журнал…</div>
+            ) : history.length === 0 ? (
+              <div className="hint-line">Запросов на обновление ещё не было.</div>
+            ) : (
+              <ul>
+                {history.map((item) => (
+                  <li key={item.id}>
+                    <span>
+                      {item.action === 'update' ? 'Установка' : 'Проверка'}
+                      {item.version ? ` ${item.version}` : ''}
+                    </span>
+                    <span className="field-hint">
+                      {item.userName || 'система'} · {updateDate(item.createdAt)}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </details>
+        </>
+      )}
+
+      {error && <ErrorNote>{error}</ErrorNote>}
+    </Card>
+  )
+}
 
 // Резервные копии: скачивание и восстановление живут в одной карточке, чтобы
 // действия были рядом и не занимали две отдельные полосы на весь экран.

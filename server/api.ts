@@ -45,6 +45,13 @@ import {
 import type { ServerConfig } from './env.js'
 import { transaction } from './db.js'
 import { isInitialized, runSetup, validateSetupInput } from './setup.js'
+import {
+  listUpdateEvents,
+  readUpdateStatus,
+  requestUpdateCheck,
+  startUpdate,
+  versionInfo,
+} from './updates.js'
 import { createDocument, type DocumentItemInput } from './stock.js'
 import {
   cancelTransfer,
@@ -415,6 +422,48 @@ export function createApiRouter({
 
   router.get('/health', (_req, res) => {
     res.json({ ok: true, initialized: isInitialized(db) })
+  })
+
+  // Версия доступна без входа: по ней updater и диагностика понимают, что
+  // контейнер действительно поднялся на ожидаемом образе. Секретов здесь нет.
+  router.get('/version', (_req, res) => {
+    res.json(versionInfo(config))
+  })
+
+  // Состояние обновления видит только администратор: в нём есть версии,
+  // текст ошибки и имя того, кто запустил установку.
+  router.get('/update/status', (req, res) => {
+    requireAdmin(req)
+    res.json(readUpdateStatus(config))
+  })
+
+  router.get('/update/history', (req, res) => {
+    requireAdmin(req)
+    res.json(listUpdateEvents(db))
+  })
+
+  // Проверка не перезапускает сервер, поэтому пароль не требуется. Запрос
+  // лишь просит host-updater сходить в GitHub и обновить status.json.
+  router.post('/update/check', (req, res) => {
+    const admin = requireAdmin(req)
+    res.status(202).json(requestUpdateCheck(db, config, admin))
+  })
+
+  // Установка требует повторного пароля: cookie могли оставить на чужом
+  // компьютере, а обновление останавливает кассу. Ограничитель не даёт
+  // подбирать пароль через этот эндпоинт.
+  router.post('/update/start', (req, res) => {
+    const admin = requireAdmin(req)
+    const data = body(req)
+    const password = typeof data.password === 'string' ? data.password : ''
+    const key = `update|${admin.id}`
+    limiter.check(key, 5)
+    if (password.length > 200 || !verifyPassword(password, admin.password)) {
+      limiter.fail(key)
+      throw badRequest('Пароль указан неверно')
+    }
+    limiter.reset(key)
+    res.status(202).json(startUpdate(db, config, admin, data.version))
   })
 
   // Мастер установки: показывает, нужна ли первичная настройка и защищён ли

@@ -1,0 +1,18 @@
+[Unit]
+Description=SelfCRM Retail host updater
+Documentation=https://github.com/doc9830/SelfCRM_Retail
+After=docker.service network-online.target
+Wants=network-online.target
+Requires=docker.service
+
+[Service]
+Type=oneshot
+Environment=SELCRM_UPDATER_CONFIG=/etc/selfcrm/updater.json
+ExecStart=/opt/selfcrm-updater/update.py
+Nice=10
+IOSchedulingClass=best-effort
+IOSchedulingPriority=7
+TimeoutStartSec=1800
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true

@@ -901,3 +901,70 @@ export interface PeriodReport {
   points: PeriodReportPoint[]
   products: PeriodReportProduct[]
 }
+
+// ----- обновления -----
+
+export type UpdateAction = 'check' | 'update'
+
+// Состояния, которые пишет host-updater. Приложение только показывает их:
+// установка идёт вне контейнера, потому что приложению нельзя давать Docker.
+export type UpdatePhase =
+  | 'idle'
+  | 'checking'
+  | 'available'
+  | 'downloading'
+  | 'preflight'
+  | 'backing_up'
+  | 'stopping'
+  | 'migrating'
+  | 'starting'
+  | 'done'
+  | 'failed'
+  | 'rolled_back'
+
+export interface UpdateAvailable {
+  version: string
+  publishedAt: string
+  minVersion: string
+  notes: string
+  releaseUrl: string
+}
+
+export interface UpdateRequestInfo {
+  action: UpdateAction
+  version: string
+  requestedBy: string
+  requestedAt: string
+}
+
+export interface UpdateStatus {
+  enabled: boolean
+  currentVersion: string
+  schemaVersion: number
+  phase: UpdatePhase
+  available: UpdateAvailable | null
+  targetVersion: string | null
+  message: string
+  progress: number | null
+  checkedAt: string | null
+  startedAt: string | null
+  finishedAt: string | null
+  error: string
+  lastRequest: UpdateRequestInfo | null
+}
+
+export interface VersionInfo {
+  version: string
+  schemaVersion: number
+  updateEnabled: boolean
+}
+
+export interface UpdateHistoryItem {
+  id: string
+  action: UpdateAction
+  version: string
+  result: string
+  message: string
+  userName: string
+  createdAt: string
+}

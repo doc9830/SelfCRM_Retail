@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react'
 import type { ReactNode } from 'react'
+import { api } from '../api'
 import { useApp } from '../context'
+import type { UpdateStatus } from '../../shared/types.js'
 import { navigate, routeHref, type Route, type RouteName } from '../router'
 import { Icon, type IconName } from './Icons'
 import { Select, cx } from './ui'
@@ -199,6 +201,7 @@ export function Layout({ route, title, children }: { route: Route; title: string
         </header>
 
         <main className="main">
+          {user.role === 'admin' && <UpdateBanner />}
           <ShiftBanner
             hidden={
               route.name === 'cash' ||
@@ -211,6 +214,88 @@ export function Layout({ route, title, children }: { route: Route; title: string
       </div>
 
       {menuOpen && <div className="sidebar-backdrop" onClick={() => setMenuOpen(false)} />}
+    </div>
+  )
+}
+
+const UPDATE_ACTIVE_PHASES = [
+  'checking',
+  'downloading',
+  'preflight',
+  'backing_up',
+  'stopping',
+  'migrating',
+  'starting',
+] as const
+
+function readDismissedUpdate(): string {
+  try {
+    return localStorage.getItem('selfcrm-retail:update-dismissed') ?? ''
+  } catch {
+    return ''
+  }
+}
+
+// Небольшая полоса над содержимым: администратор видит, что вышло обновление,
+// и может перейти в настройки. Установка никогда не начинается сама.
+function UpdateBanner() {
+  const [status, setStatus] = useState<UpdateStatus | null>(null)
+  const [dismissed, setDismissed] = useState(readDismissedUpdate)
+
+  useEffect(() => {
+    let stopped = false
+    async function load() {
+      try {
+        const next = await api.get<UpdateStatus>('/update/status')
+        if (!stopped) setStatus(next)
+      } catch {
+        // Нет связи или обновления выключены — баннер просто не показываем.
+      }
+    }
+    void load()
+    const timer = window.setInterval(() => void load(), 5 * 60 * 1000)
+    return () => {
+      stopped = true
+      window.clearInterval(timer)
+    }
+  }, [])
+
+  if (!status?.enabled) return null
+  const active = (UPDATE_ACTIVE_PHASES as readonly string[]).includes(status.phase)
+  const version = status.available?.version || status.targetVersion || ''
+  if (!active && !status.available) return null
+  if (!active && status.available && dismissed === status.available.version) return null
+
+  const text = active
+    ? `Обновление${version ? ` до ${version}` : ''} выполняется — не начинайте продажи`
+    : `Доступно обновление ${version}`
+
+  function dismiss() {
+    if (!status?.available) return
+    setDismissed(status.available.version)
+    try {
+      localStorage.setItem('selfcrm-retail:update-dismissed', status.available.version)
+    } catch {
+      // Приватный режим: просто скроем до перезагрузки.
+    }
+  }
+
+  return (
+    <div className={cx('update-banner', active && 'update-banner-active')} role="status">
+      <Icon name={active ? 'refresh' : 'download'} size={18} />
+      <span className="update-banner-text">{text}</span>
+      <button
+        type="button"
+        className="btn btn-secondary btn-sm"
+        onClick={() => navigate({ name: 'settings', id: null })}
+      >
+        Открыть настройки
+      </button>
+      {!active && (
+        <button type="button" className="icon-btn update-banner-close" onClick={dismiss} aria-label="Скрыть">
+          <Icon name="close" size={16} />
+        </button>
+      )}
     </div>
   )
 }

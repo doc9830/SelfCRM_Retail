@@ -3,7 +3,9 @@
 services:
   app:
     build: .
-    image: selfcrm-retail:latest
+    # При обновлении updater подставляет сюда образ с digest из подписанного
+    # манифеста. Для локальной разработки остаётся selfcrm-retail:latest.
+    image: ${SELCRM_IMAGE:-selfcrm-retail:latest}
     container_name: selfcrm-retail
     restart: unless-stopped
     # Процесс работает от непривилегированного пользователя. UID/GID должны
@@ -28,6 +30,13 @@ services:
       PORT: 3000
       HOST: 0.0.0.0
       SELCRM_DATA_DIR: /data
+      # Обновления выключены, пока на хосте не установлен updater. Каталог
+      # /updates — единственное место, куда контейнер пишет вне /data:
+      # request/ создаёт приложение, status/ читает. Сам updater работает
+      # на хосте и не имеет доступа к Docker-сокету из контейнера.
+      SELCRM_ALLOW_UPDATES: ${SELCRM_ALLOW_UPDATES:-0}
+      SELCRM_UPDATES_DIR: /updates
+      SELCRM_UPDATE_MIN_FREE_MB: ${SELCRM_UPDATE_MIN_FREE_MB:-512}
       # Установка без веб-мастера: если логин и пароль заданы, администратор
       # и первая точка создаются при первом запуске. Пароль после этого
       # из переменной можно убрать.
@@ -56,6 +65,9 @@ services:
       TZ: ${TZ:-Europe/Moscow}
     volumes:
       - ./data:/data
+      # Обмен с host-updater. Владелец каталога на хосте должен совпадать с
+      # SELCRM_UID, иначе приложение не сможет создать request/*.json.
+      - ./updates:/updates
       # Сертификаты Let's Encrypt только на чтение: контейнер читает их сам,
       # обновление делает certbot на хосте, после чего достаточно перезапуска.
       - /etc/letsencrypt:/etc/letsencrypt:ro
