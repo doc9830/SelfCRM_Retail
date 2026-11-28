@@ -1,0 +1,57 @@
+{
+  "name": "selfcrm-retail",
+  "private": true,
+  "version": "1.0.0",
+  "description": "SelfCRM Retail — браузерная CRM для ритейла: касса и продажи, клиенты, торговые точки, склады, перемещения, права пользователей, печать документов и чеков",
+  "license": "UNLICENSED",
+  "type": "module",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/doc9830/SelfCRM_Retail.git"
+  },
+  "homepage": "https://github.com/doc9830/SelfCRM_Retail#readme",
+  "bugs": {
+    "url": "https://github.com/doc9830/SelfCRM_Retail/issues"
+  },
+  "keywords": [
+    "crm",
+    "retail",
+    "pos",
+    "cash-register",
+    "inventory",
+    "sqlite",
+    "express",
+    "react",
+    "typescript"
+  ],
+  "engines": {
+    "node": ">=22.13.0"
+  },
+  "scripts": {
+    "dev": "vite",
+    "dev:server": "npm run build:server && node --watch server-dist/server/index.js",
+    "build": "npm run build:client && npm run build:server",
+    "build:client": "vite build",
+    "build:server": "tsc -p tsconfig.server.json",
+    "start": "node server-dist/server/index.js",
+    "setup": "npm run build:server && node server-dist/server/setup-cli.js",
+    "typecheck": "tsc --noEmit && tsc -p tsconfig.server.json --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest"
+  },
+  "dependencies": {
+    "express": "^4.21.2",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1"
+  },
+  "devDependencies": {
+    "@types/express": "^4.17.21",
+    "@types/node": "^22.15.0",
+    "@types/react": "^18.3.5",
+    "@types/react-dom": "^18.3.0",
+    "@vitejs/plugin-react": "^4.7.0",
+    "typescript": "^5.5.4",
+    "vite": "^5.4.21",
+    "vitest": "^2.1.9"
+  }
+}

@@ -1,0 +1,44 @@
+# Запуск: docker compose up -d --build
+# Данные лежат в ./data на хосте, поэтому обновление образа их не стирает.
+services:
+  app:
+    build: .
+    image: selfcrm-retail:latest
+    container_name: selfcrm-retail
+    restart: unless-stopped
+    ports:
+      # Слева — порт на компьютере, справа — порт внутри контейнера.
+      - "${PORT:-3000}:3000"
+    environment:
+      PORT: 3000
+      HOST: 0.0.0.0
+      SELCRM_DATA_DIR: /data
+      # Установка без веб-мастера: если логин и пароль заданы, администратор
+      # и первая точка создаются при первом запуске. Пароль после этого
+      # из переменной можно убрать.
+      SELCRM_ADMIN_LOGIN: ${SELCRM_ADMIN_LOGIN:-}
+      SELCRM_ADMIN_PASSWORD: ${SELCRM_ADMIN_PASSWORD:-}
+      SELCRM_ADMIN_NAME: ${SELCRM_ADMIN_NAME:-Администратор}
+      SELCRM_POINT_NAME: ${SELCRM_POINT_NAME:-Основная точка}
+      SELCRM_COMPANY_NAME: ${SELCRM_COMPANY_NAME:-}
+      # Включайте, только если сайт открывается по HTTPS через обратный прокси.
+      # При включённом TLS (TLS_CERT_FILE/TLS_KEY_FILE) флаг ставится сам:
+      # пустое значение означает «решить автоматически».
+      SELCRM_SECURE_COOKIE: ${SELCRM_SECURE_COOKIE:-}
+      # HTTPS для браузерной печати: Chrome 142+ пускает запросы со страницы к
+      # 127.0.0.1 только из защищённого контекста. Пути — внутри контейнера,
+      # каталог сертификатов монтируется ниже только для чтения.
+      TLS_CERT_FILE: ${TLS_CERT_FILE:-}
+      TLS_KEY_FILE: ${TLS_KEY_FILE:-}
+      # HTTP-порт только для healthcheck (наружу не публикуется).
+      SELCRM_HEALTH_PORT: 3001
+      # Автоматические резервные копии в /data/backups. 0 часов отключает их.
+      SELCRM_BACKUP_INTERVAL_HOURS: ${SELCRM_BACKUP_INTERVAL_HOURS:-24}
+      SELCRM_BACKUP_KEEP: ${SELCRM_BACKUP_KEEP:-7}
+      TZ: ${TZ:-Europe/Moscow}
+    volumes:
+      - ./data:/data
+      # Сертификаты Let's Encrypt только на чтение: контейнер читает их сам,
+      # обновление делает certbot на хосте, после чего достаточно перезапуска.
+      - /etc/letsencrypt:/etc/letsencrypt:ro
+

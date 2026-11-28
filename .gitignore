@@ -1,0 +1,32 @@
+# Зависимости и сборка
+node_modules/
+dist/
+server-dist/
+coverage/
+.vite/
+
+# Данные приложения и резервные копии
+data/
+backups/
+restore-backups/
+*.db
+*.db-wal
+*.db-shm
+*.sqlite
+*.sqlite3
+*.zip
+
+# Секреты и локальная конфигурация
+.env
+.env.*
+!.env.example
+
+# Деплой-архивы и служебные файлы
+*.tar.gz
+*.tgz
+*.sha256
+*.log
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
