@@ -15,6 +15,7 @@ updates/request/
 updates/status/
 backups/
 restore-backups/
+certs/
 *.db
 *.db-wal
 *.db-shm

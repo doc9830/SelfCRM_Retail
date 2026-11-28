@@ -68,7 +68,9 @@ services:
       # Обмен с host-updater. Владелец каталога на хосте должен совпадать с
       # SELCRM_UID, иначе приложение не сможет создать request/*.json.
       - ./updates:/updates
-      # Сертификаты Let's Encrypt только на чтение: контейнер читает их сам,
-      # обновление делает certbot на хосте, после чего достаточно перезапуска.
+      # Сертификаты Let's Encrypt только на чтение. Если контейнер запущен
+      # без root, каталог live/ ему недоступен: сертификаты копируются в
+      # ./certs и обновляются hook'ом certbot (см. README).
       - /etc/letsencrypt:/etc/letsencrypt:ro
+      - ./certs:/certs:ro
 

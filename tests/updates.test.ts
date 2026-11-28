@@ -90,7 +90,7 @@ describe('обновления через интерфейс', () => {
     const version = await fetch(`${baseUrl}/version`)
     expect(version.status).toBe(200)
     expect(await version.json()).toMatchObject({
-      version: '1.2.0',
+      version: '1.2.1',
       schemaVersion: 11,
       updateEnabled: true,
     })

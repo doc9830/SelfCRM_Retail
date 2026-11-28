@@ -5,6 +5,7 @@ data
 updates
 backups
 restore-backups
+certs
 *.db
 *.db-wal
 *.db-shm

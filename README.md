@@ -92,22 +92,42 @@ sudo chown -R "$(id -u):$(id -g)" data
 `TLS_KEY_FILE`, тот же `PORT` начинает работать по HTTPS (проброс порта в compose
 менять не нужно). Для браузерной печати на ККТ АТОЛ это обязательно: Chrome 142+
 (Local Network Access) разрешает запросы со страницы к `127.0.0.1` только из
-защищённого контекста. Пример `docker-compose.yml` для сертификата Let's Encrypt
-на хосте:
+защищённого контекста.
 
-```yaml
-    environment:
-      TLS_CERT_FILE: /etc/letsencrypt/live/example.ru/fullchain.pem
-      TLS_KEY_FILE: /etc/letsencrypt/live/example.ru/privkey.pem
-    volumes:
-      - /etc/letsencrypt:/etc/letsencrypt:ro
+Контейнер работает не от root, а каталог `/etc/letsencrypt/live` обычно закрыт
+(700 root), поэтому сертификаты нужно скопировать в `./certs`:
+
+```bash
+sudo install -d -m 0750 -o 1000 -g 1000 certs
+sudo install -m 0644 -o 1000 -g 1000 \
+  /etc/letsencrypt/live/example.ru/fullchain.pem certs/fullchain.pem
+sudo install -m 0600 -o 1000 -g 1000 \
+  /etc/letsencrypt/live/example.ru/privkey.pem certs/privkey.pem
 ```
 
-Каталог монтируется целиком: `live/` содержит симлинки на `archive/`, и по
-отдельности они бы «поехали». После `certbot renew` достаточно
-`docker compose restart app` — путь тот же, файлы перечитаются. Healthcheck идёт
-по отдельному HTTP-порту `SELCRM_HEALTH_PORT`, потому что `https://127.0.0.1`
-не проходит проверку имени сертификата.
+В `.env`:
+
+```dotenv
+TLS_CERT_FILE=/certs/fullchain.pem
+TLS_KEY_FILE=/certs/privkey.pem
+```
+
+`./certs` уже смонтирован в compose и исключён из git и Docker-образа. После
+`certbot renew` сертификаты нужно снова скопировать и перезапустить контейнер:
+`docker compose restart app`. Готовый deploy-hook лежит в
+`deploy/certbot-deploy-hook.sh`:
+
+```bash
+sudo install -m 0755 deploy/certbot-deploy-hook.sh \
+  /etc/letsencrypt/renewal-hooks/deploy/selfcrm-certs.sh
+sudo sed -i 's#/opt/selfcrm/app#/путь/к/проекту#' \
+  /etc/letsencrypt/renewal-hooks/deploy/selfcrm-certs.sh
+```
+
+Hook сам выставит владельца по каталогу `data` и перезапустит `app`.
+
+Healthcheck идёт по отдельному HTTP-порту `SELCRM_HEALTH_PORT`, потому что
+`https://127.0.0.1` не проходит проверку имени сертификата.
 
 ## Обновление одной кнопкой
 
