@@ -90,7 +90,7 @@ describe('обновления через интерфейс', () => {
     const version = await fetch(`${baseUrl}/version`)
     expect(version.status).toBe(200)
     expect(await version.json()).toMatchObject({
-      version: '1.2.3',
+      version: '1.3.0',
       schemaVersion: 11,
       updateEnabled: true,
     })
@@ -126,7 +126,7 @@ describe('обновления через интерфейс', () => {
     const wrong = await fetch(`${baseUrl}/update/start`, {
       method: 'POST',
       headers: headers(),
-      body: JSON.stringify({ password: 'wrong', version: '1.2.4' }),
+      body: JSON.stringify({ password: 'wrong', version: '1.3.1' }),
     })
     expect(wrong.status).toBe(400)
     expect(requests()).toHaveLength(0)
@@ -134,20 +134,20 @@ describe('обновления через интерфейс', () => {
     const ok = await fetch(`${baseUrl}/update/start`, {
       method: 'POST',
       headers: headers(),
-      body: JSON.stringify({ password: 'password123', version: '1.2.4' }),
+      body: JSON.stringify({ password: 'password123', version: '1.3.1' }),
     })
     expect(ok.status).toBe(202)
     const status = (await ok.json()) as UpdateStatus
     expect(status.phase).toBe('downloading')
-    expect(status.targetVersion).toBe('1.2.4')
-    expect(requests()[0]).toMatchObject({ action: 'update', version: '1.2.4' })
+    expect(status.targetVersion).toBe('1.3.1')
+    expect(requests()[0]).toMatchObject({ action: 'update', version: '1.3.1' })
 
     const history = await fetch(`${baseUrl}/update/history`, { headers: headers() })
     expect(history.status).toBe(200)
     const items = (await history.json()) as UpdateHistoryItem[]
     expect(items[0]).toMatchObject({
       action: 'update',
-      version: '1.2.4',
+      version: '1.3.1',
       result: 'requested',
       userName: 'Администратор',
     })
@@ -159,7 +159,7 @@ describe('обновления через интерфейс', () => {
     const response = await fetch(`${baseUrl}/update/start`, {
       method: 'POST',
       headers: headers(),
-      body: JSON.stringify({ password: 'password123', version: '1.2.4' }),
+      body: JSON.stringify({ password: 'password123', version: '1.3.1' }),
     })
     expect(response.status).toBe(409)
     expect(requests()).toHaveLength(0)

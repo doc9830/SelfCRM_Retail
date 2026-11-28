@@ -52,6 +52,19 @@ GitHub tag ──► Actions: тесты, образ в GHCR, подпись upd
 `/etc/selfcrm/release-public.pem` на сервере, обновите секрет
 `UPDATE_SIGNING_KEY`.
 
+## Новая установка
+
+Для новой установки ничего настраивать вручную не нужно: `install.sh` из
+релиза ставит приложение и updater одним запуском:
+
+```bash
+sudo ./install.sh
+```
+
+Он создаёт `/opt/selfcrm`, отдельного пользователя `selfcrm`, генерирует
+`/etc/selfcrm/updater.json`, включает `SELCRM_ALLOW_UPDATES=1` и запускает
+systemd-таймер. Кнопка обновления доступна сразу.
+
 ## Первый переход на образ из GHCR
 
 Версия 1.1.0 и более ранние не умеют обновляться кнопкой. Один раз нужно
@@ -81,7 +94,7 @@ SELCRM_ALLOW_UPDATES=0
 docker pull ghcr.io/doc9830/selfcrm_retail:v1.2.0
 ```
 
-Если GitHub отвечает `denied`, откройте в GitHub **Packages → selfcrm-retail →
+Если GitHub отвечает `denied`, откройте в GitHub **Packages → selfcrm_retail →
 Package settings → Change visibility → Public**. Для приватного пакета
 понадобится `docker login ghcr.io` на сервере.
 
@@ -96,6 +109,22 @@ curl -k https://127.0.0.1:1312/api/health
 Проверьте вход, продажи, остатки и печать. После этого установите updater.
 
 ## Установка host-updater
+
+Для уже установленного вручную приложения updater можно поставить с
+автоматической генерацией конфигурации:
+
+```bash
+cd /path/to/selfcrm-retail
+sudo SELCRM_PROJECT_DIR="$PWD" \
+  SELCRM_UID="$(id -u)" \
+  SELCRM_GID="$(id -g)" \
+  ./deploy/updater/install.sh
+```
+
+UID/GID должны совпадать с владельцем `data` и `updates`. Скрипт создаст
+`/etc/selfcrm/updater.json` сам.
+
+Если конфигурацию нужно задать вручную:
 
 ```bash
 sudo ./deploy/updater/install.sh

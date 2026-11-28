@@ -26,6 +26,9 @@ jobs:
       - name: Зависимости
         run: npm ci
 
+      - name: Проверка shell-скриптов
+        run: bash -n install.sh deploy/updater/install.sh deploy/certbot-deploy-hook.sh
+
       - name: Проверка типов
         run: npm run typecheck
 

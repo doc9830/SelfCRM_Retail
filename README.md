@@ -9,7 +9,54 @@
 пользователи и права. Один контейнер: Node отдаёт и API, и собранный клиент, база —
 SQLite в папке `data`.
 
-## Быстрый старт в Docker
+## Быстрый старт
+
+Рекомендуемый способ — установщик из релиза. Он ставит приложение и host-updater
+сразу, создаёт отдельного системного пользователя, каталог `/opt/selfcrm` и
+включает обновления из интерфейса.
+
+Скачайте архив исходников последнего релиза (на странице релиза блок
+**Source code**) или клонируйте тег:
+
+```bash
+git clone --branch v1.3.0 --depth 1 https://github.com/doc9830/SelfCRM_Retail.git
+cd SelfCRM_Retail
+sudo ./install.sh
+```
+
+В архиве GitHub файлы лежат в каталоге `SelfCRM_Retail-<версия>`, поэтому
+распакуйте его и запустите установщик из корня:
+
+```bash
+tar -xzf SelfCRM_Retail-*.tar.gz
+cd SelfCRM_Retail-*
+sudo ./install.sh
+```
+
+Установщик требует Docker с Compose v2, `python3`, `openssl` и systemd. Он
+спросит только то, что нужно для запуска; при первом входе мастер попросит код
+установки, который печатается в журнал:
+
+```bash
+cd /opt/selfcrm
+sudo docker compose logs app | grep -A2 "Код установки"
+```
+
+Параметры установщика:
+
+```bash
+sudo ./install.sh --dir /opt/selfcrm --port 3000
+sudo ./install.sh --no-updates     # без host-updater
+```
+
+`--no-updates` нужен только для нестандартных окружений; по умолчанию кнопка
+обновления работает сразу после установки.
+
+## Ручная установка через Docker Compose
+
+Этот способ нужен для разработки или если вы сознательно не хотите ставить
+host-updater. Обновления в интерфейсе будут выключены, пока updater не установлен
+отдельно (см. `docs/updates.md`).
 
 ```bash
 cp .env.example .env      # задайте SELCRM_ADMIN_PASSWORD и при желании SELCRM_COMPANY_NAME
@@ -78,7 +125,7 @@ sudo chown -R "$(id -u):$(id -g)" data
 | `SELCRM_BACKUP_DIR` | Каталог автоматических резервных копий | `$SELCRM_DATA_DIR/backups` |
 | `SELCRM_BACKUP_INTERVAL_HOURS` | Период автоматического копирования; `0` отключает его | `24` |
 | `SELCRM_BACKUP_KEEP` | Сколько последних ZIP-архивов хранить | `7` |
-| `SELCRM_ALLOW_UPDATES` | Разрешить кнопку обновления. Включайте только после установки host-updater | `0` |
+| `SELCRM_ALLOW_UPDATES` | Разрешить кнопку обновления. `install.sh` ставит `1`; при ручной установке включайте после установки host-updater | `0` |
 | `SELCRM_UPDATES_DIR` | Каталог обмена с host-updater (`request/` и `status/`) | `/updates` в compose |
 | `SELCRM_UPDATE_MIN_FREE_MB` | Минимум свободного места для установки обновления | `512` |
 | `TZ` | Часовой пояс контейнера | `Europe/Moscow` |
@@ -98,11 +145,13 @@ sudo chown -R "$(id -u):$(id -g)" data
 (700 root), поэтому сертификаты нужно скопировать в `./certs`:
 
 ```bash
-sudo install -d -m 0750 -o 1000 -g 1000 certs
-sudo install -m 0644 -o 1000 -g 1000 \
-  /etc/letsencrypt/live/example.ru/fullchain.pem certs/fullchain.pem
-sudo install -m 0600 -o 1000 -g 1000 \
-  /etc/letsencrypt/live/example.ru/privkey.pem certs/privkey.pem
+APP_UID="$(stat -c %u /opt/selfcrm/data)"
+APP_GID="$(stat -c %g /opt/selfcrm/data)"
+sudo install -d -m 0700 -o "$APP_UID" -g "$APP_GID" /opt/selfcrm/certs
+sudo install -m 0644 -o "$APP_UID" -g "$APP_GID" \
+  /etc/letsencrypt/live/example.ru/fullchain.pem /opt/selfcrm/certs/fullchain.pem
+sudo install -m 0600 -o "$APP_UID" -g "$APP_GID" \
+  /etc/letsencrypt/live/example.ru/privkey.pem /opt/selfcrm/certs/privkey.pem
 ```
 
 В `.env`:
@@ -110,6 +159,7 @@ sudo install -m 0600 -o 1000 -g 1000 \
 ```dotenv
 TLS_CERT_FILE=/certs/fullchain.pem
 TLS_KEY_FILE=/certs/privkey.pem
+SELCRM_SECURE_COOKIE=1
 ```
 
 `./certs` уже смонтирован в compose и исключён из git и Docker-образа. После
@@ -146,8 +196,10 @@ Healthcheck идёт по отдельному HTTP-порту `SELCRM_HEALTH_PO
 5. пишет прогресс в `updates/status/status.json`, который показывает интерфейс.
 
 Установка host-updater, настройка ключа и порядок первого перехода на образ из
-GHCR описаны в [docs/updates.md](docs/updates.md). Без установленного updater
-кнопка выключена (`SELCRM_ALLOW_UPDATES=0`).
+GHCR описаны в [docs/updates.md](docs/updates.md). `install.sh` устанавливает
+host-updater сразу и включает `SELCRM_ALLOW_UPDATES=1`. При ручной установке
+через `docker compose` кнопка выключена (`SELCRM_ALLOW_UPDATES=0`), пока updater
+не установлен отдельно.
 
 ## Если открываете порт в интернет
 
@@ -164,9 +216,10 @@ GHCR описаны в [docs/updates.md](docs/updates.md). Без установ
    `SELCRM_HEALTH_PORT`, каталог `./data` и `backups` не публикуйте.
 4. **Сильный пароль администратора** (12+ символов, менеджер паролей), отдельные
    учётные записи сотрудникам, без общей учётки.
-5. **Обновляйтесь.** Включите host-updater из `deploy/updater` — он проверяет
-   подпись релиза и умеет откатиться. Если обновляетесь вручную, следите за
-   релизами и `npm audit`; образ собирайте из актуального `node:22-slim`.
+5. **Обновляйтесь.** `install.sh` сразу ставит host-updater: он проверяет
+   подпись релиза и умеет откатиться. При ручной установке поставьте updater
+   отдельно. Если обновляетесь вручную, следите за релизами и `npm audit`;
+   образ собирайте из актуального `node:22-slim`.
 6. **Резервные копии** храните вне сервера: ZIP содержит персональные данные и
    хеши паролей, скачивать его может только администратор.
 7. **Ограничьте доступ** на уровне firewall/прокси, если CRM нужна только
