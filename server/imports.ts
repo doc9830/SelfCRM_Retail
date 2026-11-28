@@ -263,8 +263,9 @@ function cellText(value: unknown): string {
   return String(value)
 }
 
-function looksLikeZip(buffer: Buffer): boolean {
-  return buffer.length >= 4 && buffer[0] === 0x50 && buffer[1] === 0x4b && buffer[2] === 0x03 && buffer[3] === 0x04
+function looksLikeZip(buffer: unknown): boolean {
+  if (!Buffer.isBuffer(buffer) || buffer.length < 4) return false
+  return buffer.readUInt32BE(0) === 0x504b0304
 }
 
 async function readTable(buffer: Buffer, filename: string): Promise<string[][]> {
@@ -647,14 +648,15 @@ export async function createImportPreview(
   input: PreviewImportInput,
 ): Promise<ImportJobDetail> {
   if (!isImportType(input.type)) throw badRequest('Неизвестный тип импорта')
-  if (!Buffer.isBuffer(input.buffer) || input.buffer.length === 0) {
+  const buffer = input.buffer
+  if (!Buffer.isBuffer(buffer) || buffer.length === 0) {
     throw badRequest('Файл не получен')
   }
-  if (input.buffer.length > MAX_IMPORT_BYTES) {
+  if (buffer.length > MAX_IMPORT_BYTES) {
     throw badRequest('Файл больше 10 МБ — разделите его на части')
   }
   const filename = sanitizeImportFilename(input.filename)
-  const rows = await readTable(input.buffer, filename)
+  const rows = await readTable(buffer, filename)
   const records = buildRecords(rows, input.type)
   const validated = validateImportRecords(db, input.type, records)
   const errors = validated.filter((row) => row.error).length

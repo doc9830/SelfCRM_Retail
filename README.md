@@ -19,7 +19,7 @@ SQLite в папке `data`.
 **Source code**) или клонируйте тег:
 
 ```bash
-git clone --branch v1.5.1 --depth 1 https://github.com/doc9830/SelfCRM_Retail.git
+git clone --branch v1.5.2 --depth 1 https://github.com/doc9830/SelfCRM_Retail.git
 cd SelfCRM_Retail
 sudo ./install.sh
 ```
