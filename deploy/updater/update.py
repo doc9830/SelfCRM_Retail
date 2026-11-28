@@ -277,6 +277,11 @@ def set_image_env(config: dict[str, Any], image: str) -> None:
     mode = path.stat().st_mode & 0o777 if path.exists() else 0o600
     temporary.write_text("\n".join(lines) + "\n", encoding="utf-8")
     os.chmod(temporary, mode)
+    if path.exists():
+        # updater работает от root: сохраняем владельца .env, иначе обычный
+        # пользователь больше не сможет редактировать файл.
+        stat = path.stat()
+        os.chown(temporary, stat.st_uid, stat.st_gid)
     os.replace(temporary, path)
 
 
@@ -538,6 +543,7 @@ def install(config: dict[str, Any], request: dict[str, Any], manifest: dict[str,
             config,
             phase="rolled_back",
             currentVersion=current,
+            schemaVersion=db_schema(config),
             targetVersion=None,
             progress=None,
             message=f"Обновление до {target} отменено, работает {current}",

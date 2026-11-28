@@ -20,7 +20,6 @@ install -m 0755 "${HERE}/update.py" /opt/selfcrm-updater/update.py
 
 install -d -m 0750 /etc/selfcrm
 install -d -m 0750 /var/lib/selfcrm-updater
-install -d -m 0750 /var/log
 
 if [[ ! -f /etc/selfcrm/updater.json ]]; then
   install -m 0600 "${HERE}/config.example.json" /etc/selfcrm/updater.json
