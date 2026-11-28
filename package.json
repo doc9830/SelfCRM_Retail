@@ -1,7 +1,7 @@
 {
   "name": "selfcrm-retail",
   "private": true,
-  "version": "1.2.2",
+  "version": "1.2.3",
   "description": "SelfCRM Retail — браузерная CRM для ритейла: касса и продажи, клиенты, торговые точки, склады, перемещения, права пользователей, печать документов и чеков",
   "license": "UNLICENSED",
   "type": "module",

@@ -339,6 +339,25 @@ def docker_cli(config: dict[str, Any], image: str, command: list[str], timeout: 
     return run(args, timeout=timeout)
 
 
+def host_path(config: dict[str, Any], path: str) -> Path:
+    """Переводит путь внутри контейнера (/data/...) в путь на хосте."""
+    value = Path(path)
+    try:
+        relative = value.relative_to("/data")
+    except ValueError:
+        return value
+    return Path(config["data_dir"]) / relative
+
+
+def container_path(config: dict[str, Any], path: Path) -> str:
+    """Переводит путь на хосте в путь внутри контейнера, где data = /data."""
+    try:
+        relative = path.relative_to(Path(config["data_dir"]))
+    except ValueError:
+        return str(path)
+    return str(Path("/data") / relative)
+
+
 def parse_cli_json(output: str) -> dict[str, Any]:
     for line in reversed(output.strip().splitlines()):
         line = line.strip()
@@ -498,7 +517,7 @@ def install(config: dict[str, Any], request: dict[str, Any], manifest: dict[str,
     )
     backup_output = docker_cli(config, previous_image, ["backup"], timeout=600)
     backup = parse_cli_json(backup_output)
-    backup_path = Path(str(backup.get("path", "")))
+    backup_path = host_path(config, str(backup.get("path", "")))
     if not backup_path.is_file():
         raise UpdateError("Резервная копия не создана — обновление остановлено")
 
@@ -541,7 +560,12 @@ def install(config: dict[str, Any], request: dict[str, Any], manifest: dict[str,
             # Под live-приложением нельзя заменять файл базы: сначала
             # останавливаем контейнер, затем восстанавливаем копию.
             run([*compose(config), "stop", "app"], timeout=120, env=compose_env(config, manifest["image"]))
-            docker_cli(config, previous_image, ["restore-backup", str(backup_path)], timeout=600)
+            docker_cli(
+                config,
+                previous_image,
+                ["restore-backup", container_path(config, backup_path)],
+                timeout=600,
+            )
             set_image_env(config, previous_image)
             run(
                 [*compose(config), "up", "-d", "--no-build", "--force-recreate", "app"],
