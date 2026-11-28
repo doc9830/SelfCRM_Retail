@@ -20,6 +20,9 @@ export default defineConfig({
   build: {
     outDir: 'dist',
     emptyOutDir: true,
+    // Один SPA-бандл для офлайн-CRM: 500 КБ сырого JS — нормальный размер,
+    // предупреждение Vite на этой границе только шумит в CI.
+    chunkSizeWarningLimit: 600,
   },
   test: {
     environment: 'node',
