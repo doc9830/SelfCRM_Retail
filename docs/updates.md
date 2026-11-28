@@ -34,7 +34,7 @@ GitHub tag ──► Actions: тесты, образ в GHCR, подпись upd
   "schemaVersion": 11,
   "minVersion": "1.0.0",
   "publishedAt": "2026-11-28T12:00:00Z",
-  "image": "ghcr.io/doc9830/selfcrm-retail@sha256:…",
+  "image": "ghcr.io/doc9830/selfcrm_retail@sha256:…",
   "digest": "sha256:…",
   "releaseUrl": "https://github.com/doc9830/SelfCRM_Retail/releases/tag/v1.2.0",
   "notes": "Что изменилось"
@@ -71,14 +71,14 @@ sudo chown -R "$(id -u):$(id -g)" data updates
 В `.env` добавьте:
 
 ```dotenv
-SELCRM_IMAGE=ghcr.io/doc9830/selfcrm-retail:1.2.0
+SELCRM_IMAGE=ghcr.io/doc9830/selfcrm_retail:v1.2.0
 SELCRM_ALLOW_UPDATES=0
 ```
 
 Проверьте, что пакет GHCR публичный (иначе `docker pull` потребует токен):
 
 ```bash
-docker pull ghcr.io/doc9830/selfcrm-retail:1.2.0
+docker pull ghcr.io/doc9830/selfcrm_retail:v1.2.0
 ```
 
 Если GitHub отвечает `denied`, откройте в GitHub **Packages → selfcrm-retail →
@@ -111,7 +111,7 @@ sudoedit /etc/selfcrm/updater.json
   "db_file": "/path/to/selfcrm-retail/data/selfcrm-retail.db",
   "backup_dir": "/path/to/selfcrm-retail/data/backups",
   "updates_dir": "/path/to/selfcrm-retail/updates",
-  "image_repository": "ghcr.io/doc9830/selfcrm-retail",
+  "image_repository": "ghcr.io/doc9830/selfcrm_retail",
   "uid": 1000,
   "gid": 1000
 }
@@ -170,7 +170,7 @@ docker run --rm --network none --read-only \
   --user 1000:1000 \
   -v "$PWD/data:/data" \
   -e SELCRM_DATA_DIR=/data \
-  ghcr.io/doc9830/selfcrm-retail:1.2.0 \
+  ghcr.io/doc9830/selfcrm_retail:v1.2.0 \
   node server-dist/server/update-cli.js restore-backup /data/backups/имя-архива.zip
 ```
 

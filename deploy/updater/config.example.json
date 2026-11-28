@@ -2,7 +2,7 @@
   "project_dir": "/opt/selfcrm/app",
   "compose_file": "docker-compose.yml",
   "container_name": "selfcrm-retail",
-  "image_repository": "ghcr.io/doc9830/selfcrm-retail",
+  "image_repository": "ghcr.io/doc9830/selfcrm_retail",
   "data_dir": "/opt/selfcrm/app/data",
   "db_file": "/opt/selfcrm/app/data/selfcrm-retail.db",
   "backup_dir": "/opt/selfcrm/app/data/backups",
