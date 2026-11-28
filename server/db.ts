@@ -31,6 +31,14 @@ export function openDatabase(file: string): DatabaseSync {
   db.exec('PRAGMA journal_mode = WAL')
   db.exec('PRAGMA foreign_keys = ON')
   db.exec('PRAGMA busy_timeout = 5000')
+  // В базе нет представлений/триггеров, которым нужны функции из схемы.
+  // OFF не даёт вредоносной схеме (например, из восстановленного файла)
+  // вызывать небезопасные функции SQLite.
+  db.exec('PRAGMA trusted_schema = OFF')
+  // Удалённые строки не остаются в свободных страницах файла базы.
+  db.exec('PRAGMA secure_delete = ON')
+  // Сортировки и временные таблицы не пишут чувствительные данные на диск.
+  db.exec('PRAGMA temp_store = MEMORY')
   db.function('text_matches', { deterministic: true }, textMatches)
   migrate(db)
   return db

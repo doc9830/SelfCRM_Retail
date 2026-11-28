@@ -35,10 +35,12 @@ import {
   parseCookies,
   sessionCookie,
   clearSessionCookie,
+  tokensEqual,
   validateLogin,
   validatePassword,
   verifyPassword,
   verifyPasswordForMissingUser,
+  MAX_IP_ATTEMPTS,
 } from './auth.js'
 import type { ServerConfig } from './env.js'
 import { transaction } from './db.js'
@@ -370,17 +372,27 @@ export function createApiRouter({
   // ----- защита от запросов с чужих сайтов -----
   // Cookie сессии отправляется браузером автоматически, поэтому изменяющие
   // запросы принимаем только с того же хоста, с которого открыт интерфейс.
+  // Sec-Fetch-Site ловит cross-site даже там, где Origin не пришёл; Referer
+  // остаётся запасным вариантом для старых браузеров.
   router.use((req, _res, next) => {
     if (req.method === 'GET' || req.method === 'HEAD' || req.method === 'OPTIONS') return next()
-    const origin = req.header('Origin')
-    if (!origin) return next()
+
+    const fetchSite = req.header('Sec-Fetch-Site')
+    if (fetchSite === 'cross-site') throw forbidden('Запрос с другого сайта отклонён')
+
+    const source = req.header('Origin') || req.header('Referer')
+    if (!source) return next()
+
     let host = ''
     try {
-      host = new URL(origin).host
+      host = new URL(source).host
     } catch {
       throw forbidden('Некорректный источник запроса')
     }
-    if (host !== req.header('Host')) throw forbidden('Запрос с другого сайта отклонён')
+    const requestHost = req.header('Host') ?? ''
+    if (!requestHost || host.toLowerCase() !== requestHost.toLowerCase()) {
+      throw forbidden('Запрос с другого сайта отклонён')
+    }
     next()
   })
 
@@ -405,16 +417,32 @@ export function createApiRouter({
     res.json({ ok: true, initialized: isInitialized(db) })
   })
 
-  // Мастер установки: показывает, нужна ли первичная настройка.
+  // Мастер установки: показывает, нужна ли первичная настройка и защищён ли
+  // он кодом (в рабочем сервере код есть всегда, пока нет администратора).
   router.get('/setup/status', (_req, res) => {
-    res.json({ initialized: isInitialized(db) })
+    const initialized = isInitialized(db)
+    res.json({
+      initialized,
+      setupTokenRequired: !initialized && Boolean(config.setupToken),
+    })
   })
 
   router.post('/setup', (req, res) => {
     if (isInitialized(db)) {
       throw new HttpError(409, 'Система уже настроена: войдите под администратором')
     }
-    const input = validateSetupInput(body(req))
+    // Установка — единственный неаутентифицированный способ создать
+    // администратора. Ограничиваем перебор кода и не даём занять открытый
+    // в интернет экземпляр первым же запросом.
+    const setupKey = `setup|${req.ip ?? 'local'}`
+    limiter.check(setupKey, 5)
+    const data = body(req)
+    if (config.setupToken && !tokensEqual(String(data.setupToken ?? ''), config.setupToken)) {
+      limiter.fail(setupKey)
+      throw forbidden('Неверный код первичной установки')
+    }
+    limiter.reset(setupKey)
+    const input = validateSetupInput(data)
     const admin = runSetup(db, input)
     const session = createSession(db, admin.id, SESSION_DAYS)
     res.setHeader(
@@ -430,7 +458,12 @@ export function createApiRouter({
     const password = typeof data.password === 'string' ? data.password : ''
     if (!login || !password) throw badRequest('Введите логин и пароль')
 
-    const key = `${req.ip ?? 'local'}|${login}`
+    const ip = req.ip ?? 'local'
+    const key = `${ip}|${login}`
+    // Два предела: 10 попыток на конкретный логин и 50 на весь IP. Второй
+    // не даёт обойти первый перебором разных логинов с одного адреса.
+    const ipKey = `${ip}|*`
+    limiter.check(ipKey, MAX_IP_ATTEMPTS)
     limiter.check(key)
 
     const user = getUserByLogin(db, login)
@@ -440,13 +473,17 @@ export function createApiRouter({
       user !== null && password.length <= 200 && verifyPassword(password, user.password)
     if (!user) verifyPasswordForMissingUser(password)
     if (!passwordOk) {
+      limiter.fail(ipKey)
       limiter.fail(key)
       throw new HttpError(401, 'Неверный логин или пароль')
     }
     if (!user.active) {
+      limiter.fail(ipKey)
       limiter.fail(key)
       throw forbidden('Пользователь заблокирован — обратитесь к администратору')
     }
+    // Успешный вход сбрасывает счётчик конкретного логина, но не общий
+    // счётчик IP: иначе валидной учёткой можно обнулять защиту от перебора.
     limiter.reset(key)
 
     const session = createSession(db, user.id, SESSION_DAYS)
@@ -545,13 +582,23 @@ export function createApiRouter({
   ): { page: number; pageSize: number; offset: number } | null {
     if (req.query.page === undefined && req.query.pageSize === undefined) return null
     const rawPage = Number(req.query.page ?? 1)
-    const page = Number.isFinite(rawPage) && rawPage >= 1 ? Math.trunc(rawPage) : 1
+    const page =
+      Number.isFinite(rawPage) && rawPage >= 1
+        ? Math.min(Math.trunc(rawPage), 1_000_000)
+        : 1
     const rawSize = Number(req.query.pageSize ?? defaultSize)
     const pageSize =
       Number.isFinite(rawSize) && rawSize >= 1
         ? Math.min(Math.trunc(rawSize), maxSize)
         : defaultSize
     return { page, pageSize, offset: (page - 1) * pageSize }
+  }
+
+  // Старые запросы без page/pageSize принимают limit; он тоже должен иметь
+  // верхнюю границу, иначе один запрос может попросить у SQLite весь журнал.
+  function legacyLimit(req: Request, fallback = 200, max = 5000): number {
+    const raw = Number(req.query.limit)
+    return Number.isFinite(raw) && raw >= 1 ? Math.min(Math.trunc(raw), max) : fallback
   }
 
   function pageResponse<T, Extra extends Record<string, unknown>>(
@@ -574,7 +621,15 @@ export function createApiRouter({
 
   router.get('/bootstrap', (req, res) => {
     if (!isInitialized(db)) {
-      res.json({ initialized: false, user: null, points: [], currentPointId: null, openShiftPointId: null, company: emptyCompany() })
+      res.json({
+        initialized: false,
+        user: null,
+        points: [],
+        currentPointId: null,
+        openShiftPointId: null,
+        company: emptyCompany(),
+        setupTokenRequired: Boolean(config.setupToken),
+      })
       return
     }
     // Форма входа должна открываться и без сессии. Отвечаем публичным
@@ -1047,7 +1102,7 @@ export function createApiRouter({
     }
     const paging = pageRequest(req, 25, 100)
     if (!paging) {
-      res.json(listDocuments(db, { ...filter, limit: Number(req.query.limit) || 200 }))
+      res.json(listDocuments(db, { ...filter, limit: legacyLimit(req) }))
       return
     }
     const total = countDocuments(db, filter)
@@ -1190,7 +1245,7 @@ export function createApiRouter({
         listSales(db, {
           warehouseIds,
           query,
-          limit: Number(req.query.limit) || 200,
+          limit: legacyLimit(req),
           status,
           customerId,
         }),
@@ -1220,7 +1275,7 @@ export function createApiRouter({
     const query = typeof req.query.query === 'string' ? req.query.query : ''
     const paging = pageRequest(req, 25, 100)
     if (!paging) {
-      res.json(listPreorders(db, { warehouseIds, query, limit: Number(req.query.limit) || 200 }))
+      res.json(listPreorders(db, { warehouseIds, query, limit: legacyLimit(req) }))
       return
     }
     const page = listSalesPage(db, {
@@ -1598,7 +1653,7 @@ export function createApiRouter({
     }
     const paging = pageRequest(req, 25, 100)
     if (!paging) {
-      res.json(listDocuments(db, { ...filter, limit: Number(req.query.limit) || 200 }))
+      res.json(listDocuments(db, { ...filter, limit: legacyLimit(req) }))
       return
     }
     const total = countDocuments(db, filter)
@@ -1725,7 +1780,7 @@ export function createApiRouter({
     const paging = pageRequest(req, 50, 200)
     const limit = paging
       ? paging.pageSize
-      : Math.min(Math.max(Number(req.query.limit) || 200, 1), 500)
+      : Math.min(Math.max(legacyLimit(req), 1), 500)
     const offset = paging ? paging.offset : 0
     const journal = buildCashJournal(db, {
       pointIds,

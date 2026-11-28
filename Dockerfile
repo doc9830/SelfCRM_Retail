@@ -26,10 +26,16 @@ ENV NODE_ENV=production \
     SELCRM_HEALTH_PORT=3001
 
 WORKDIR /app
-COPY --from=build /app/package.json ./
-COPY --from=build /app/node_modules ./node_modules
-COPY --from=build /app/server-dist ./server-dist
-COPY --from=build /app/dist ./dist
+COPY --from=build --chown=node:node /app/package.json ./
+COPY --from=build --chown=node:node /app/node_modules ./node_modules
+COPY --from=build --chown=node:node /app/server-dist ./server-dist
+COPY --from=build --chown=node:node /app/dist ./dist
+
+# Приложение не должно работать от root. Каталог данных создаётся заранее
+# с владельцем node (uid 1000); при bind-mount ./data владелец на хосте
+# должен совпадать — в compose для этого есть SELCRM_UID/SELCRM_GID.
+RUN mkdir -p /data && chown -R node:node /data
+USER node
 
 # База лежит вне контейнера: пересборка образа не стирает данные.
 VOLUME ["/data"]

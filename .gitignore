@@ -6,7 +6,8 @@ coverage/
 .vite/
 
 # Данные приложения и резервные копии
-data/
+data/*
+!data/.gitkeep
 backups/
 restore-backups/
 *.db

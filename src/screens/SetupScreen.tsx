@@ -9,6 +9,7 @@ import type { Bootstrap } from '../../shared/types.js'
 // 409, поэтому повторно воспользоваться мастером нельзя.
 
 interface Form {
+  setupToken: string
   adminName: string
   adminLogin: string
   adminPassword: string
@@ -21,6 +22,7 @@ interface Form {
 }
 
 const EMPTY: Form = {
+  setupToken: '',
   adminName: '',
   adminLogin: '',
   adminPassword: '',
@@ -32,7 +34,13 @@ const EMPTY: Form = {
   companyInn: '',
 }
 
-export function SetupScreen({ onDone }: { onDone: (data: Bootstrap) => void }) {
+export function SetupScreen({
+  setupTokenRequired = false,
+  onDone,
+}: {
+  setupTokenRequired?: boolean
+  onDone: (data: Bootstrap) => void
+}) {
   const [form, setForm] = useState<Form>(EMPTY)
   const [step, setStep] = useState<1 | 2>(1)
   const [error, setError] = useState('')
@@ -45,6 +53,10 @@ export function SetupScreen({ onDone }: { onDone: (data: Bootstrap) => void }) {
     event.preventDefault()
     setError('')
     if (step === 1) {
+      if (setupTokenRequired && !form.setupToken.trim()) {
+        setError('Введите код первичной установки из журнала сервера')
+        return
+      }
       if (!form.adminName.trim() || !form.adminLogin.trim()) {
         setError('Заполните имя и логин администратора')
         return
@@ -87,8 +99,22 @@ export function SetupScreen({ onDone }: { onDone: (data: Bootstrap) => void }) {
         <form className="auth-form" onSubmit={submit}>
           {step === 1 ? (
             <>
+              {setupTokenRequired && (
+                <Field
+                  label="Код первичной установки"
+                  hint="Напечатан в журнале сервера при первом запуске (docker compose logs app)"
+                >
+                  <Input
+                    value={form.setupToken}
+                    onChange={set('setupToken')}
+                    placeholder="Код из журнала"
+                    autoComplete="off"
+                    autoFocus
+                  />
+                </Field>
+              )}
               <Field label="Имя администратора">
-                <Input value={form.adminName} onChange={set('adminName')} placeholder="Иван Петров" autoFocus />
+                <Input value={form.adminName} onChange={set('adminName')} placeholder="Иван Петров" autoFocus={!setupTokenRequired} />
               </Field>
               <Field label="Логин" hint="Латиница, цифры, точка, дефис или подчёркивание">
                 <Input value={form.adminLogin} onChange={set('adminLogin')} placeholder="admin" autoComplete="username" />

@@ -41,6 +41,14 @@ export function validatePassword(password: unknown): string {
   return password
 }
 
+// Сравнение кодов установки без утечки длины/префикса по времени.
+export function tokensEqual(actual: string, expected: string): boolean {
+  const left = Buffer.from(actual, 'utf8')
+  const right = Buffer.from(expected, 'utf8')
+  if (left.length !== right.length) return false
+  return timingSafeEqual(left, right)
+}
+
 export function validateLogin(login: unknown): string {
   if (typeof login !== 'string') throw badRequest('Логин обязателен')
   const normalized = normalizeLogin(login)
@@ -149,16 +157,33 @@ export function clearSessionCookie(secure: boolean): string {
 // в задержку, а не только в сложность пароля. Перезапуск контейнера счётчик
 // сбрасывает — для домашнего/офисного сервера этого достаточно.
 
-const MAX_ATTEMPTS = 10
+export const MAX_ATTEMPTS = 10
+export const MAX_IP_ATTEMPTS = 50
+const MAX_LIMITER_ENTRIES = 10_000
 const WINDOW_MS = 15 * 60 * 1000
 
 export class LoginLimiter {
   private attempts = new Map<string, { count: number; resetAt: number }>()
 
+  // Ограничитель живёт в памяти, поэтому карта должна иметь верхнюю границу:
+  // иначе перебор с тысяч адресов/логинов сам станет способом исчерпать память.
+  private prune(now: number): void {
+    if (this.attempts.size < MAX_LIMITER_ENTRIES) return
+    for (const [key, entry] of this.attempts) {
+      if (entry.resetAt <= now) this.attempts.delete(key)
+    }
+    while (this.attempts.size >= MAX_LIMITER_ENTRIES) {
+      const oldest = this.attempts.keys().next().value
+      if (oldest === undefined) break
+      this.attempts.delete(oldest)
+    }
+  }
+
   private entry(key: string) {
     const now = Date.now()
     const found = this.attempts.get(key)
     if (!found || found.resetAt < now) {
+      this.prune(now)
       const fresh = { count: 0, resetAt: now + WINDOW_MS }
       this.attempts.set(key, fresh)
       return fresh
@@ -166,9 +191,9 @@ export class LoginLimiter {
     return found
   }
 
-  check(key: string): void {
+  check(key: string, max = MAX_ATTEMPTS): void {
     const entry = this.entry(key)
-    if (entry.count >= MAX_ATTEMPTS) {
+    if (entry.count >= max) {
       const minutes = Math.max(1, Math.ceil((entry.resetAt - Date.now()) / 60000))
       throw new HttpError(429, `Слишком много попыток входа. Повторите через ${minutes} мин.`)
     }

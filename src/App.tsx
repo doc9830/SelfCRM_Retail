@@ -136,6 +136,7 @@ export function App() {
   if (phase === 'setup') {
     return (
       <SetupScreen
+        setupTokenRequired={bootstrap?.setupTokenRequired}
         onDone={(data) => {
           setBootstrap(data)
           setPhase('ready')

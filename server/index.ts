@@ -1,3 +1,4 @@
+import { randomBytes } from 'node:crypto'
 import { existsSync, readFileSync } from 'node:fs'
 import type { Server as HttpServer } from 'node:http'
 import { createServer as createHttpsServer, type Server as HttpsServer } from 'node:https'
@@ -9,7 +10,8 @@ import { LoginLimiter, pruneExpiredSessions } from './auth.js'
 import { startBackupScheduler } from './backup.js'
 import { openDatabaseHandle } from './db.js'
 import { lanAddresses, loadConfig } from './env.js'
-import { setupFromEnv } from './setup.js'
+import { securityHeaders } from './security.js'
+import { isInitialized, setupFromEnv } from './setup.js'
 
 // Точка входа сервера: один процесс отдаёт и API, и собранный клиент.
 // Никакого отдельного веб-сервера и обратного прокси для установки не нужно.
@@ -33,17 +35,29 @@ try {
   console.error('[setup] не удалось выполнить установку из окружения:', error)
 }
 
+// Пока администратора нет, мастер настройки защищён одноразовым кодом.
+// Если код не задан в SELCRM_SETUP_TOKEN, генерируем его сами и печатаем
+// в лог: открытый в интернет экземпляр нельзя занять первым запросом.
+if (!isInitialized(db) && !config.setupToken) {
+  config.setupToken = randomBytes(16).toString('hex')
+  console.log('')
+  console.log('  ⚠  Первичная установка ещё не выполнена.')
+  console.log(`  Код установки: ${config.setupToken}`)
+  console.log('  Введите его в мастере настройки. Код действует до создания администратора.')
+  console.log('')
+}
+
 const app = express()
 app.disable('x-powered-by')
 app.set('trust proxy', 'loopback')
+// Только строковые query-параметры: вложенные объекты в query приложению
+// не нужны, а лишний парсер — лишняя поверхность атаки.
+app.set('query parser', 'simple')
+// JSON экранирует <, > и &: даже если ответ попадёт в HTML-контекст,
+// это не превратится в исполняемый тег.
+app.set('json escape', true)
 
-// Браузер не должен открывать интерфейс во фрейме и угадывать типы файлов.
-app.use((_req, res, next) => {
-  res.setHeader('X-Content-Type-Options', 'nosniff')
-  res.setHeader('X-Frame-Options', 'DENY')
-  res.setHeader('Referrer-Policy', 'same-origin')
-  next()
-})
+app.use(securityHeaders(config))
 
 // API зависит от X-Point-Id: остатки, заказы и смена меняются при
 // переключении точки. Без запрета кеша браузер может вернуть ответ старой
@@ -78,7 +92,7 @@ if (existsSync(join(clientDir, 'index.html'))) {
     }),
   )
   app.get('*', (req, res, next) => {
-    if (req.path.startsWith('/api/')) return next()
+    if (req.path === '/api' || req.path.startsWith('/api/')) return next()
     // SPA-вход всегда должен быть свежим: иначе после обновления приложения
     // браузер может открыть старый index.html и старые JS-файлы.
     res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate')
@@ -141,6 +155,15 @@ if (config.tls) {
     console.log('')
   })
 }
+
+// Таймауты против медленных клиентов и slowloris. Заголовки должны прийти
+// за 20 секунд, тело запроса — за 5 минут (этого хватает даже на 128-МБ
+// архив восстановления), простаивающее keep-alive соединение закрывается
+// через 5 секунд.
+server.headersTimeout = 20_000
+server.requestTimeout = 300_000
+server.keepAliveTimeout = 5_000
+server.maxHeadersCount = 100
 
 // HTTP-слушатель только для healthcheck: сертификат выписан на домен, поэтому
 // проверка живости по https://127.0.0.1 внутри контейнера не проходит. Порт

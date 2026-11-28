@@ -15,18 +15,10 @@
     />
     <link rel="icon" href="./favicon.svg" type="image/svg+xml" />
     <title>SelfCRM Retail</title>
-    <script>
-      // Тема ставится до отрисовки, чтобы не было «мигания» светлого экрана.
-      (function () {
-        try {
-          var saved = localStorage.getItem('selfcrm-retail:theme')
-          var dark = saved
-            ? saved === 'dark'
-            : window.matchMedia('(prefers-color-scheme: dark)').matches
-          document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light')
-        } catch (e) {}
-      })()
-    </script>
+    <!-- Тема ставится до отрисовки, чтобы не было «мигания» светлого экрана.
+         В production сервер отдаёт CSP script-src 'self', поэтому скрипт
+         вынесен в отдельный файл, а не написан inline. -->
+    <script src="/theme.js"></script>
   </head>
   <body>
     <div id="root"></div>

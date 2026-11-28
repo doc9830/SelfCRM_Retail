@@ -300,6 +300,9 @@ export function validateBackupDatabase(
 ): RestoredDatabaseInfo {
   const candidate = new DatabaseSync(databaseFile, { readOnly: true })
   try {
+    // Проверяемая база может быть чужой: не даём её схеме вызывать
+    // потенциально небезопасные функции SQLite.
+    candidate.exec('PRAGMA trusted_schema = OFF')
     const integrity = candidate.prepare('PRAGMA integrity_check').all() as Array<
       Record<string, unknown>
     >

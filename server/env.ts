@@ -27,6 +27,10 @@ export interface ServerConfig {
   backupDir: string
   backupIntervalHours: number
   backupKeep: number
+  // Код первичной установки. Если не задан, сервер генерирует его при первом
+  // запуске и печатает в лог: так открытый в интернет экземпляр нельзя
+  // «занять» первым же посетителем мастера настройки.
+  setupToken?: string | null
 }
 
 export interface TlsConfig {
@@ -89,6 +93,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): ServerConfig {
       : join(dataDir, 'backups'),
     backupIntervalHours: positiveNumber(env.SELCRM_BACKUP_INTERVAL_HOURS, 24),
     backupKeep: Math.trunc(positiveNumber(env.SELCRM_BACKUP_KEEP, 7)),
+    setupToken: env.SELCRM_SETUP_TOKEN?.trim() || null,
   }
 }
 

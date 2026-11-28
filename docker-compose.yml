@@ -6,6 +6,21 @@ services:
     image: selfcrm-retail:latest
     container_name: selfcrm-retail
     restart: unless-stopped
+    # Процесс работает от непривилегированного пользователя. UID/GID должны
+    # совпадать с владельцем ./data на хосте (обычный пользователь — 1000).
+    user: "${SELCRM_UID:-1000}:${SELCRM_GID:-1000}"
+    init: true
+    # Контейнер не должен получать новые привилегии или писать вне /data.
+    read_only: true
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    pids_limit: 256
+    stop_grace_period: 10s
+    tmpfs:
+      # Временные файлы резервных копий и восстановления.
+      - /tmp:size=512m,mode=1777
     ports:
       # Слева — порт на компьютере, справа — порт внутри контейнера.
       - "${PORT:-3000}:3000"
@@ -19,6 +34,9 @@ services:
       SELCRM_ADMIN_LOGIN: ${SELCRM_ADMIN_LOGIN:-}
       SELCRM_ADMIN_PASSWORD: ${SELCRM_ADMIN_PASSWORD:-}
       SELCRM_ADMIN_NAME: ${SELCRM_ADMIN_NAME:-Администратор}
+      # Код мастера первичной настройки. Если пуст, сервер сгенерирует код
+      # и напечатает его в журнале контейнера при первом запуске.
+      SELCRM_SETUP_TOKEN: ${SELCRM_SETUP_TOKEN:-}
       SELCRM_POINT_NAME: ${SELCRM_POINT_NAME:-Основная точка}
       SELCRM_COMPANY_NAME: ${SELCRM_COMPANY_NAME:-}
       # Включайте, только если сайт открывается по HTTPS через обратный прокси.
