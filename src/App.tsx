@@ -14,6 +14,7 @@ import { Documents } from './screens/Documents'
 import { Points } from './screens/Points'
 import { Users } from './screens/Users'
 import { Settings } from './screens/Settings'
+import { Audit } from './screens/Audit'
 import { PrintDocument } from './screens/PrintDocument'
 import { PriceTagsPrint } from './screens/PriceTagsPrint'
 import { Sales } from './screens/Sales'
@@ -63,6 +64,7 @@ const TITLES: Record<RouteName, string> = {
   equipment: 'Оборудование',
   users: 'Пользователи',
   settings: 'Настройки',
+  audit: 'Журнал действий',
   print: 'Печать документа',
 }
 
@@ -186,6 +188,9 @@ function Shell() {
   if (route.name === 'reports' && !can('reportsView')) {
     return <Redirect to={{ name: can('documentsView') ? 'documents' : 'dashboard', id: null }} />
   }
+  if (route.name === 'audit' && !can('auditView')) {
+    return <Redirect to={{ name: 'dashboard', id: null }} />
+  }
 
   // Печать — отдельная страница: без меню, чтобы на бумагу не попал интерфейс.
   if (route.name === 'print') {
@@ -230,6 +235,7 @@ function Shell() {
       {route.name === 'equipment' && <Equipment />}
       {route.name === 'users' && <Users />}
       {route.name === 'settings' && <Settings />}
+      {route.name === 'audit' && <Audit />}
     </Layout>
   )
 }

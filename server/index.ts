@@ -8,6 +8,7 @@ import express from 'express'
 import { createApiRouter } from './api.js'
 import { LoginLimiter, pruneExpiredSessions } from './auth.js'
 import { startBackupScheduler } from './backup.js'
+import { pruneAudit } from './audit.js'
 import { openDatabaseHandle } from './db.js'
 import { lanAddresses, loadConfig } from './env.js'
 import { securityHeaders } from './security.js'
@@ -24,6 +25,8 @@ const config = loadConfig()
 const dbHandle = openDatabaseHandle(config.dbFile)
 const db = dbHandle.db
 pruneExpiredSessions(db)
+pruneAudit(db)
+setInterval(() => pruneAudit(db), 24 * 60 * 60 * 1000).unref()
 
 // Установку можно пройти и без веб-мастера: docker run -e SELCRM_ADMIN_LOGIN ... 
 try {

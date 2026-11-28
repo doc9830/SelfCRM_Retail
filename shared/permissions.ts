@@ -21,12 +21,21 @@ export const PERMISSION_KEYS: PermissionKey[] = [
   'pointsManage',
   'canSwitchPoints',
   'fiscalManage',
+  'auditView',
 ]
 
 export interface PermissionInfo {
   label: string
   hint: string
-  group: 'Каталог' | 'Склад' | 'Документы' | 'Продажи' | 'Клиенты' | 'Точки' | 'Оборудование'
+  group:
+    | 'Каталог'
+    | 'Склад'
+    | 'Документы'
+    | 'Продажи'
+    | 'Клиенты'
+    | 'Точки'
+    | 'Оборудование'
+    | 'Безопасность'
 }
 
 export const PERMISSION_INFO: Record<PermissionKey, PermissionInfo> = {
@@ -115,6 +124,11 @@ export const PERMISSION_INFO: Record<PermissionKey, PermissionInfo> = {
     hint: 'Подключение фискальных регистраторов, тест печати и повтор чеков',
     group: 'Оборудование',
   },
+  auditView: {
+    label: 'Журнал действий',
+    hint: 'Просмотр истории изменений, входов и критичных операций',
+    group: 'Безопасность',
+  },
 }
 
 // Полный набор прав администратора. Администратор не зависит от полей
@@ -139,6 +153,7 @@ export const ADMIN_PERMISSIONS: UserPermissions = {
   reportsView: true,
   pointsManage: true,
   fiscalManage: true,
+  auditView: true,
 }
 
 // Что получает новый пользователь, которого администратор создал «с нуля».
@@ -162,6 +177,7 @@ export const DEFAULT_USER_PERMISSIONS: UserPermissions = {
   reportsView: false,
   pointsManage: false,
   fiscalManage: false,
+  auditView: false,
 }
 
 export interface PermissionPreset {
@@ -196,6 +212,7 @@ export const PERMISSION_PRESETS: PermissionPreset[] = [
       reportsView: false,
       pointsManage: false,
       fiscalManage: false,
+      auditView: false,
     },
   },
   {
@@ -220,6 +237,7 @@ export const PERMISSION_PRESETS: PermissionPreset[] = [
       reportsView: true,
       pointsManage: false,
       fiscalManage: false,
+      auditView: false,
     },
   },
   {
@@ -244,6 +262,7 @@ export const PERMISSION_PRESETS: PermissionPreset[] = [
       reportsView: true,
       pointsManage: false,
       fiscalManage: false,
+      auditView: true,
     },
   },
 ]

@@ -71,6 +71,8 @@ export function Layout({ route, title, children }: { route: Route; title: string
       ? [{ name: 'equipment' as RouteName, label: 'Оборудование', icon: 'print' as IconName }]
       : []),
     { name: 'dashboard', label: 'Сводка', icon: 'dashboard' },
+    // Журнал действий — только для тех, кому он действительно нужен.
+    ...(can('auditView') ? [{ name: 'audit' as RouteName, label: 'Журнал действий', icon: 'history' as IconName }] : []),
     // Пользователи и промокоды переехали в «Настройки», чтобы не занимать
     // основное меню редкими административными действиями.
     { name: 'settings', label: 'Настройки', icon: 'settings' },

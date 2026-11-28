@@ -28,6 +28,7 @@ export type RouteName =
   | 'equipment'
   | 'users'
   | 'settings'
+  | 'audit'
   | 'print'
 
 export interface Route {
@@ -89,6 +90,8 @@ export function parseRoute(hash: string): Route {
       return { name: 'users', id: null }
     case 'settings':
       return { name: 'settings', id: null }
+    case 'audit':
+      return { name: 'audit', id: null }
     default:
       return { name: 'dashboard', id: null }
   }

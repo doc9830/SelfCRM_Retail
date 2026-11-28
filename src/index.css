@@ -5797,3 +5797,54 @@ h3 {
   background: rgba(220, 38, 38, 0.07);
   color: var(--danger-strong);
 }
+
+/* Журнал действий: фильтры и просмотр деталей события. */
+.audit-filters {
+  margin-bottom: 16px;
+}
+
+.audit-filters-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 12px;
+  align-items: end;
+}
+
+.audit-filters-actions {
+  display: flex;
+  align-items: end;
+}
+
+.audit-details .details-list {
+  display: grid;
+  grid-template-columns: 130px 1fr;
+  gap: 6px 12px;
+  margin: 0 0 14px;
+  font-size: 13px;
+}
+
+.audit-details .details-list dt {
+  color: var(--text-muted);
+}
+
+.audit-details .details-list dd {
+  margin: 0;
+  word-break: break-word;
+}
+
+.audit-details pre {
+  max-height: 360px;
+  overflow: auto;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface-2);
+  font-size: 12px;
+  line-height: 1.45;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.audit-user-agent {
+  word-break: break-all;
+}

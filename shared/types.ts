@@ -42,6 +42,8 @@ export interface UserPermissions {
   // Фискальные регистраторы (ККТ): подключение устройств и повтор чеков.
   // Продавцу это право не нужно: чек создаётся автоматически при проведении.
   fiscalManage: boolean
+  // Журнал действий: кто и что изменил в системе.
+  auditView: boolean
 }
 
 // Ключи прав, которые проверяются одной функцией hasPermission.
@@ -63,6 +65,7 @@ export type PermissionKey =
   | 'reportsView'
   | 'pointsManage'
   | 'fiscalManage'
+  | 'auditView'
 
 export interface PublicUser {
   id: string

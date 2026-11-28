@@ -44,6 +44,7 @@ import {
 } from './auth.js'
 import type { ServerConfig } from './env.js'
 import { transaction } from './db.js'
+import { auditMiddleware, auditOptions, queryAudit } from './audit.js'
 import { isInitialized, runSetup, validateSetupInput } from './setup.js'
 import {
   listUpdateEvents,
@@ -418,6 +419,10 @@ export function createApiRouter({
     next()
   })
 
+  // Аудит ставится после cookie-auth: в запись попадают пользователь и
+  // точка, а неудачные попытки входа всё равно фиксируются по логину.
+  router.use(auditMiddleware(db))
+
   // ----- служебное и вход -----
 
   router.get('/health', (_req, res) => {
@@ -494,6 +499,14 @@ export function createApiRouter({
     const input = validateSetupInput(data)
     const admin = runSetup(db, input)
     const session = createSession(db, admin.id, SESSION_DAYS)
+    res.locals.audit = {
+      action: 'setup',
+      entity: 'user',
+      entityId: admin.id,
+      userId: admin.id,
+      userLogin: admin.login,
+      result: 'success',
+    }
     res.setHeader(
       'Set-Cookie',
       sessionCookie(session.token, SESSION_DAYS * 86400, config.secureCookie),
@@ -536,6 +549,14 @@ export function createApiRouter({
     limiter.reset(key)
 
     const session = createSession(db, user.id, SESSION_DAYS)
+    res.locals.audit = {
+      action: 'auth.login',
+      entity: 'session',
+      entityId: user.id,
+      userId: user.id,
+      userLogin: user.login,
+      result: 'success',
+    }
     res.setHeader(
       'Set-Cookie',
       sessionCookie(session.token, SESSION_DAYS * 86400, config.secureCookie),
@@ -2227,6 +2248,82 @@ export function createApiRouter({
     res.json({ ...settings, skippedReceipts: skipped })
   })
 
+  // ----- журнал действий -----
+
+  router.get('/audit/options', (req, res) => {
+    requirePermission(req, 'auditView')
+    res.json(auditOptions(db))
+  })
+
+  router.get('/audit', (req, res) => {
+    requirePermission(req, 'auditView')
+    const paging = pageRequest(req, 50, 200) ?? { page: 1, pageSize: 50, offset: 0 }
+    const query = {
+      ...paging,
+      action: typeof req.query.action === 'string' ? req.query.action.slice(0, 120) : undefined,
+      entity: typeof req.query.entity === 'string' ? req.query.entity.slice(0, 80) : undefined,
+      result: typeof req.query.result === 'string' ? req.query.result : undefined,
+      userId: typeof req.query.userId === 'string' ? req.query.userId : undefined,
+      pointId: typeof req.query.pointId === 'string' ? req.query.pointId : undefined,
+      search: typeof req.query.search === 'string' ? req.query.search.slice(0, 200) : undefined,
+      from: typeof req.query.from === 'string' ? req.query.from : undefined,
+      to: typeof req.query.to === 'string' ? req.query.to : undefined,
+    }
+    const { items, total } = queryAudit(db, query)
+    res.json(pageResponse(items, total, paging))
+  })
+
+  router.get('/audit/export', (req, res) => {
+    requirePermission(req, 'auditView')
+    const { items } = queryAudit(db, {
+      page: 1,
+      pageSize: 5000,
+      action: typeof req.query.action === 'string' ? req.query.action.slice(0, 120) : undefined,
+      entity: typeof req.query.entity === 'string' ? req.query.entity.slice(0, 80) : undefined,
+      result: typeof req.query.result === 'string' ? req.query.result : undefined,
+      userId: typeof req.query.userId === 'string' ? req.query.userId : undefined,
+      pointId: typeof req.query.pointId === 'string' ? req.query.pointId : undefined,
+      search: typeof req.query.search === 'string' ? req.query.search.slice(0, 200) : undefined,
+      from: typeof req.query.from === 'string' ? req.query.from : undefined,
+      to: typeof req.query.to === 'string' ? req.query.to : undefined,
+    })
+    const table: ExportTable = {
+      title: 'Журнал действий',
+      subtitle: `Записей: ${items.length}. Хранение: 365 дней.`,
+      summary: [
+        { label: 'Всего', value: items.length, format: 'int' },
+        { label: 'Успешных', value: items.filter((item) => item.result === 'success').length, format: 'int' },
+        { label: 'Ошибок', value: items.filter((item) => item.result === 'failure').length, tone: 'danger', format: 'int' },
+      ],
+      columns: [
+        { label: 'Дата и время', width: 150 },
+        { label: 'Пользователь', width: 120 },
+        { label: 'Действие', width: 170 },
+        { label: 'Объект', width: 100 },
+        { label: 'ID объекта', width: 120 },
+        { label: 'Точка', width: 120 },
+        { label: 'Результат', width: 90, align: 'center' },
+        { label: 'IP', width: 110 },
+        { label: 'Детали', width: 360 },
+      ],
+      rows: items.map((item) => [
+        item.createdAt.replace('T', ' ').slice(0, 19),
+        item.userLogin || '—',
+        item.action,
+        item.entity || '—',
+        item.entityId || '—',
+        item.pointName || '—',
+        item.result === 'success' ? 'Успешно' : 'Ошибка',
+        item.ip || '—',
+        item.details,
+      ]),
+    }
+    const file = Buffer.from(buildXls(table), 'utf8')
+    res.setHeader('Content-Type', 'application/vnd.ms-excel; charset=utf-8')
+    res.setHeader('Content-Disposition', `attachment; filename="zhurnal-deystviy.xls"`)
+    res.end(file)
+  })
+
   // Ошибки в одном месте: пользователю — текст, в консоль — подробности.
   router.use((error: unknown, _req: Request, res: Response, _next: NextFunction) => {
     const parserStatus = bodyParserStatus(error)
@@ -2240,6 +2337,7 @@ export function createApiRouter({
           : status === 400
             ? 'Некорректный запрос'
             : 'Внутренняя ошибка сервера'
+    res.locals.auditMessage = message
     res.status(status).json({ error: message })
   })
 

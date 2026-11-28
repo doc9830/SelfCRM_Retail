@@ -392,6 +392,28 @@ function migrate(db: DatabaseSync): void {
       created_at TEXT NOT NULL
     );
     CREATE INDEX IF NOT EXISTS update_events_created ON update_events(created_at DESC);
+
+    -- Журнал действий. Записи только добавляются: интерфейс не умеет их
+    -- менять или удалять, а старые очищаются по сроку хранения.
+    CREATE TABLE IF NOT EXISTS audit_log (
+      id TEXT PRIMARY KEY,
+      user_id TEXT REFERENCES users(id) ON DELETE SET NULL,
+      user_login TEXT NOT NULL DEFAULT '',
+      point_id TEXT REFERENCES points(id) ON DELETE SET NULL,
+      action TEXT NOT NULL,
+      entity TEXT NOT NULL DEFAULT '',
+      entity_id TEXT NOT NULL DEFAULT '',
+      result TEXT NOT NULL DEFAULT 'success',
+      ip TEXT NOT NULL DEFAULT '',
+      user_agent TEXT NOT NULL DEFAULT '',
+      details TEXT NOT NULL DEFAULT '{}',
+      created_at TEXT NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS audit_log_created ON audit_log(created_at DESC);
+    CREATE INDEX IF NOT EXISTS audit_log_user ON audit_log(user_id, created_at DESC);
+    CREATE INDEX IF NOT EXISTS audit_log_action ON audit_log(action, created_at DESC);
+    CREATE INDEX IF NOT EXISTS audit_log_entity ON audit_log(entity, entity_id, created_at DESC);
+    CREATE INDEX IF NOT EXISTS audit_log_point ON audit_log(point_id, created_at DESC);
   `)
 
   // Колонки добавляются отдельно: базы прежних версий уже существуют,
