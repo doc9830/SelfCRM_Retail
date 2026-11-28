@@ -131,8 +131,29 @@ def configure_logging(config: dict[str, Any]) -> None:
     log.handlers[:] = [file_handler, stream_handler]
 
 
+def updates_layout(config: dict[str, Any]) -> tuple[Path, Path, Path]:
+    """Создаёт каталоги обмена с правами, пригодными для контейнера.
+
+    updater работает от root с UMask=0077. Без явных chmod/chown каталог
+    status/ получился бы 700 и приложение не смогло бы прочитать статус,
+    а request/ — root-owned, и приложение не смогло бы положить запрос.
+    """
+    updates = Path(config["updates_dir"])
+    request = updates / "request"
+    status = updates / "status"
+    for directory, mode in ((updates, 0o755), (request, 0o700), (status, 0o755)):
+        directory.mkdir(parents=True, exist_ok=True)
+        if os.geteuid() == 0:
+            try:
+                os.chown(directory, int(config["uid"]), int(config["gid"]))
+            except OSError as error:
+                log.warning("Не удалось выставить владельца %s: %s", directory, error)
+        os.chmod(directory, mode)
+    return updates, request, status
+
+
 def status_path(config: dict[str, Any]) -> Path:
-    return Path(config["updates_dir"]) / "status" / "status.json"
+    return updates_layout(config)[2] / "status.json"
 
 
 def read_status(config: dict[str, Any]) -> dict[str, Any]:
@@ -642,8 +663,7 @@ def process_request(config: dict[str, Any], request: dict[str, Any]) -> None:
 
 
 def take_request(config: dict[str, Any]) -> dict[str, Any] | None:
-    directory = Path(config["updates_dir"]) / "request"
-    directory.mkdir(parents=True, exist_ok=True)
+    _updates, directory, _status = updates_layout(config)
     files = sorted(directory.glob("*.json"), key=lambda item: item.stat().st_mtime)
     if not files:
         return None

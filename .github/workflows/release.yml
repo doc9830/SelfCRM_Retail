@@ -31,7 +31,11 @@ jobs:
           version="${GITHUB_REF_NAME#v}"
           echo "version=${version}" >> "$GITHUB_OUTPUT"
           echo "image=ghcr.io/${GITHUB_REPOSITORY,,}" >> "$GITHUB_OUTPUT"
-          git tag -l --format='%(contents)' "$GITHUB_REF_NAME" > release-notes.txt
+          if [[ -f "docs/releases/v${version}.md" ]]; then
+            cp "docs/releases/v${version}.md" release-notes.txt
+          else
+            git log -1 --format='%B' > release-notes.txt
+          fi
 
       - name: Зависимости
         run: npm ci
