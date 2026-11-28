@@ -19,7 +19,7 @@ SQLite в папке `data`.
 **Source code**) или клонируйте тег:
 
 ```bash
-git clone --branch v1.3.0 --depth 1 https://github.com/doc9830/SelfCRM_Retail.git
+git clone --branch v1.3.1 --depth 1 https://github.com/doc9830/SelfCRM_Retail.git
 cd SelfCRM_Retail
 sudo ./install.sh
 ```
@@ -168,11 +168,12 @@ SELCRM_SECURE_COOKIE=1
 `deploy/certbot-deploy-hook.sh`:
 
 ```bash
-sudo install -m 0755 deploy/certbot-deploy-hook.sh \
-  /etc/letsencrypt/renewal-hooks/deploy/selfcrm-certs.sh
-sudo sed -i 's#/opt/selfcrm/app#/путь/к/проекту#' \
+sudo install -m 0755 /opt/selfcrm/deploy/certbot-deploy-hook.sh \
   /etc/letsencrypt/renewal-hooks/deploy/selfcrm-certs.sh
 ```
+
+Если установщик запускался с `--dir`, замените `/opt/selfcrm` в hook на
+фактический каталог.
 
 Hook сам выставит владельца по каталогу `data` и перезапустит `app`.
 

@@ -12,7 +12,7 @@
 #   RENEWED_LINEAGE     — каталог обновлённого сертификата (ставит certbot)
 set -euo pipefail
 
-PROJECT_DIR="${SELCRM_PROJECT_DIR:-/opt/selfcrm/app}"
+PROJECT_DIR="${SELCRM_PROJECT_DIR:-/opt/selfcrm}"
 LINEAGE="${RENEWED_LINEAGE:-}"
 
 if [[ -z "$LINEAGE" || ! -r "$LINEAGE/fullchain.pem" || ! -r "$LINEAGE/privkey.pem" ]]; then

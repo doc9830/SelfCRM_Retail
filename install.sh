@@ -140,6 +140,7 @@ install -d -m 0755 -o root -g root "${INSTALL_DIR}/updates/status"
 install -d -m 0700 -o "$APP_UID" -g "$APP_GID" "${INSTALL_DIR}/certs"
 # При --force владелец данных мог остаться от прежнего UID.
 chown -R "$APP_UID:$APP_GID" "${INSTALL_DIR}/data"
+chown -R "$APP_UID:$APP_GID" "${INSTALL_DIR}/certs"
 chown "$APP_UID:$APP_GID" "${INSTALL_DIR}/updates/request"
 
 umask 027
