@@ -142,6 +142,8 @@ describe('Заголовки безопасности', () => {
     // Без TLS HSTS не отправляется: браузер всё равно его проигнорирует.
     expect(response.headers.get('strict-transport-security')).toBeNull()
     expect(response.headers.get('x-powered-by')).toBeNull()
+    // Приложение не открывает CORS: чужие сайты не могут читать API.
+    expect(response.headers.get('access-control-allow-origin')).toBeNull()
   })
 
   it('включает HSTS при HTTPS/Secure-cookie', async () => {
@@ -303,6 +305,17 @@ describe('API: CSRF, инъекции и лимиты', () => {
     const db = trackDatabase(openDatabase(':memory:'))
     makeAdmin(db)
     const { baseUrl } = await startApi(db)
+
+    const login = await fetch(`${baseUrl}/auth/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ login: 'admin', password: 'password123' }),
+    })
+    expect(login.status).toBe(200)
+    const setCookie = login.headers.get('set-cookie') ?? ''
+    expect(setCookie).toContain('HttpOnly')
+    expect(setCookie).toContain('SameSite=Strict')
+    expect(setCookie).not.toContain('Secure')
 
     for (let attempt = 0; attempt < 10; attempt += 1) {
       const response = await fetch(`${baseUrl}/auth/login`, {
