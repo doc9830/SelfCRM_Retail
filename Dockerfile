@@ -2,7 +2,7 @@
 # Сборка и запуск разделены: в финальный образ не попадают dev-зависимости
 # и исходники, только сервер, статика и production-модули.
 
-FROM node:22-slim AS build
+FROM node:26-slim AS build
 WORKDIR /app
 
 # Сначала только манифесты — слой с node_modules переиспользуется,
@@ -18,7 +18,7 @@ COPY public ./public
 
 RUN npm run build && npm prune --omit=dev
 
-FROM node:22-slim AS runtime
+FROM node:26-slim AS runtime
 ARG APP_VERSION=dev
 LABEL org.opencontainers.image.title="SelfCRM Retail" \
       org.opencontainers.image.description="Браузерная CRM для ритейла: касса, склад, клиенты и отчёты" \
