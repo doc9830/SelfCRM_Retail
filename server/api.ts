@@ -17,6 +17,7 @@ import type {
   CashJournalKind,
   CompanyInfo,
   DocumentType,
+  ImportType,
   PermissionKey,
   Point,
   PointStats,
@@ -54,6 +55,15 @@ import {
   versionInfo,
 } from './updates.js'
 import { createDocument, type DocumentItemInput } from './stock.js'
+import {
+  IMPORT_TYPES,
+  applyImport,
+  createImportPreview,
+  getImportJob,
+  importTemplate,
+  isImportType,
+  listImportJobs,
+} from './imports.js'
 import {
   cancelTransfer,
   confirmTransfer,
@@ -222,6 +232,13 @@ const DOCUMENT_PERMISSION: Record<DocumentType, PermissionKey> = {
   // Возврат и отчёт смены тоже создаются кассой, вручную их не оформить.
   return: 'salesCreate',
   shift: 'salesCreate',
+}
+
+// Импорт каждого справочника требует того же права, что и ручная правка.
+const IMPORT_PERMISSION: Record<ImportType, PermissionKey> = {
+  products: 'catalogManage',
+  customers: 'customersManage',
+  stock: 'stockAdjust',
 }
 
 
@@ -887,6 +904,123 @@ export function createApiRouter({
     const updated = updateProduct(db, current.id, { ...input, archived })
     if (!updated) throw notFound('Товар не найден')
     res.json(updated)
+  })
+
+  // ----- импорт CSV/XLSX -----
+
+  function importTypeFromQuery(value: unknown): ImportType {
+    if (!isImportType(value)) throw badRequest('Укажите тип импорта: products, customers или stock')
+    return value
+  }
+
+  // Шаблон отдаётся CSV с BOM: Excel открывает русские заголовки без
+  // перекодировки. Файл не содержит данных магазина, только пример строки.
+  router.get('/imports/template', (req, res) => {
+    const type = importTypeFromQuery(req.query.type)
+    requirePermission(req, IMPORT_PERMISSION[type])
+    const template = importTemplate(type)
+    res.setHeader('Content-Type', 'text/csv; charset=utf-8')
+    res.setHeader(
+      'Content-Disposition',
+      `attachment; filename="${template.filename}"; filename*=UTF-8''${encodeURIComponent(template.filename)}`,
+    )
+    res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate')
+    res.end(template.csv)
+  })
+
+  // Предпросмотр принимает файл сырым телом: так CSV и XLSX не раздуваются
+  // JSON-кодированием. Лимит 10 МБ проверяет и body-parser, и парсер.
+  router.post(
+    '/imports/preview',
+    express.raw({ type: 'application/octet-stream', limit: '10mb' }),
+    async (req, res, next) => {
+      try {
+        const type = importTypeFromQuery(req.query.type)
+        const user = requirePermission(req, IMPORT_PERMISSION[type])
+        const filename =
+          typeof req.query.filename === 'string' ? req.query.filename : 'import.csv'
+        res.locals.audit = {
+          action: 'import.preview',
+          entity: 'import',
+          details: { type, filename, result: 'preview' },
+        }
+        if (!Buffer.isBuffer(req.body) || req.body.length === 0) {
+          throw badRequest('Файл не получен')
+        }
+        const job = await createImportPreview(db, {
+          type,
+          filename,
+          buffer: req.body,
+          userId: user.id,
+        })
+        res.locals.audit.entityId = job.id
+        res.locals.audit.details = {
+          type: job.type,
+          filename: job.filename,
+          jobId: job.id,
+          total: job.total,
+          valid: job.valid,
+          errors: job.errors,
+          result: 'preview',
+        }
+        res.status(201).json(job)
+      } catch (error) {
+        next(error)
+      }
+    },
+  )
+
+  router.post('/imports/:id/apply', (req, res) => {
+    const job = getImportJob(db, req.params.id, false)
+    if (!job) throw notFound('Импорт не найден')
+    const user = requirePermission(req, IMPORT_PERMISSION[job.type])
+    res.locals.audit = {
+      action: 'import.apply',
+      entity: 'import',
+      entityId: job.id,
+      details: {
+        type: job.type,
+        filename: job.filename,
+        jobId: job.id,
+        total: job.total,
+        valid: job.valid,
+        errors: job.errors,
+      },
+    }
+    // Остатки всегда относятся к текущей точке. Для товаров и клиентов
+    // точка не нужна, поэтому её не запрашиваем зря.
+    const point = job.type === 'stock' ? resolvePoint(req) : undefined
+    const applied = applyImport(db, job.id, { authorId: user.id, point })
+    res.locals.audit.details = {
+      type: applied.type,
+      filename: applied.filename,
+      jobId: applied.id,
+      total: applied.total,
+      valid: applied.valid,
+      errors: applied.errors,
+      result: applied.summary,
+      pointId: point?.id,
+    }
+    res.json(applied)
+  })
+
+  router.get('/imports', (req, res) => {
+    const user = requireAnyPermission(req, [
+      'catalogManage',
+      'customersManage',
+      'stockAdjust',
+    ])
+    const types = IMPORT_TYPES.filter((type) => hasPermission(user, IMPORT_PERMISSION[type]))
+    const raw = Number(req.query.limit)
+    const limit = Number.isFinite(raw) && raw > 0 ? Math.min(Math.trunc(raw), 50) : 50
+    res.json(listImportJobs(db, { limit, types }))
+  })
+
+  router.get('/imports/:id', (req, res) => {
+    const job = getImportJob(db, req.params.id)
+    if (!job) throw notFound('Импорт не найден')
+    requirePermission(req, IMPORT_PERMISSION[job.type])
+    res.json(job)
   })
 
   // ----- склад -----

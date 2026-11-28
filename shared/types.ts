@@ -905,6 +905,35 @@ export interface PeriodReport {
   products: PeriodReportProduct[]
 }
 
+// ----- импорт данных -----
+
+export type ImportType = 'products' | 'customers' | 'stock'
+export type ImportStatus = 'preview' | 'applied' | 'failed'
+
+export interface ImportJob {
+  id: string
+  type: ImportType
+  filename: string
+  status: ImportStatus
+  total: number
+  valid: number
+  errors: number
+  createdBy: string
+  createdAt: string
+  appliedAt: string | null
+  summary: string
+}
+
+export interface ImportRow {
+  rowNumber: number
+  data: Record<string, string>
+  error: string
+}
+
+export interface ImportJobDetail extends ImportJob {
+  rows: ImportRow[]
+}
+
 // ----- обновления -----
 
 export type UpdateAction = 'check' | 'update'

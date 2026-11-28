@@ -414,6 +414,33 @@ function migrate(db: DatabaseSync): void {
     CREATE INDEX IF NOT EXISTS audit_log_action ON audit_log(action, created_at DESC);
     CREATE INDEX IF NOT EXISTS audit_log_entity ON audit_log(entity, entity_id, created_at DESC);
     CREATE INDEX IF NOT EXISTS audit_log_point ON audit_log(point_id, created_at DESC);
+
+    -- Импорт CSV/XLSX. Задание хранит итог проверки файла, строки — то, что
+    -- увидел пользователь в предпросмотре. После успешного применения строки
+    -- удаляются: в базе остаётся только история заданий и её summary.
+    CREATE TABLE IF NOT EXISTS import_jobs (
+      id TEXT PRIMARY KEY,
+      type TEXT NOT NULL,
+      filename TEXT NOT NULL DEFAULT '',
+      status TEXT NOT NULL DEFAULT 'preview',
+      total INTEGER NOT NULL DEFAULT 0,
+      valid INTEGER NOT NULL DEFAULT 0,
+      errors INTEGER NOT NULL DEFAULT 0,
+      created_by TEXT REFERENCES users(id) ON DELETE SET NULL,
+      created_at TEXT NOT NULL,
+      applied_at TEXT,
+      summary TEXT NOT NULL DEFAULT ''
+    );
+    CREATE INDEX IF NOT EXISTS import_jobs_created ON import_jobs(created_at DESC);
+
+    CREATE TABLE IF NOT EXISTS import_rows (
+      id TEXT PRIMARY KEY,
+      job_id TEXT NOT NULL REFERENCES import_jobs(id) ON DELETE CASCADE,
+      row_number INTEGER NOT NULL,
+      data TEXT NOT NULL DEFAULT '{}',
+      error TEXT NOT NULL DEFAULT ''
+    );
+    CREATE INDEX IF NOT EXISTS import_rows_job ON import_rows(job_id, row_number);
   `)
 
   // Колонки добавляются отдельно: базы прежних версий уже существуют,
@@ -519,7 +546,31 @@ function ensureColumn(
 
 // Одна транзакция на операцию: документ и движения по складу либо
 // записываются вместе, либо не записываются вовсе.
+//
+// Импорт оборачивает в транзакцию весь файл, а внутри вызывает createDocument,
+// у которого своя транзакция. Вложенный вызов использует SAVEPOINT: внешний
+// откат отменяет и его, а успешный COMMIT по-прежнему один.
+let savepointSeq = 0
+
 export function transaction<T>(db: DatabaseSync, fn: () => T): T {
+  if (db.isTransaction) {
+    const name = `selfcrm_sp_${++savepointSeq}`
+    db.exec(`SAVEPOINT ${name}`)
+    try {
+      const result = fn()
+      db.exec(`RELEASE SAVEPOINT ${name}`)
+      return result
+    } catch (error) {
+      try {
+        db.exec(`ROLLBACK TO SAVEPOINT ${name}`)
+        db.exec(`RELEASE SAVEPOINT ${name}`)
+      } catch {
+        // Транзакция могла быть уже отменена внешним обработчиком.
+      }
+      throw error
+    }
+  }
+
   db.exec('BEGIN IMMEDIATE')
   try {
     const result = fn()

@@ -131,6 +131,8 @@ export function auditAction(method: string, path: string): string {
     [/^\/products\/revaluation$/, 'product.revaluation'],
     [/^\/products\/?$/, 'product.create'],
     [/^\/products\/[^/]+$/, 'product.update'],
+    [/^\/imports\/preview$/, 'import.preview'],
+    [/^\/imports\/[^/]+\/apply$/, 'import.apply'],
     [/^\/stock\/products$/, 'stock.product.create'],
     [/^\/backup\/restore$/, 'backup.restore'],
     [/^\/documents\/?$/, 'document.create'],
@@ -185,6 +187,7 @@ function entityFromPath(path: string): { entity: string; entityId: string } {
     users: 'user',
     points: 'point',
     transfers: 'transfer',
+    imports: 'import',
     'promo-codes': 'promo',
   }
   return { entity: names[parts[0]] ?? parts[0] ?? '', entityId: parts[1] ?? '' }
@@ -222,6 +225,10 @@ export function auditMiddleware(db: DatabaseSync) {
 
     res.on('finish', () => {
       const override = (res.locals.audit ?? {}) as MutableAudit
+      const overrideDetails =
+        override.details && typeof override.details === 'object' && !Array.isArray(override.details)
+          ? (override.details as Record<string, unknown>)
+          : {}
       const body = req.body
       const path = req.path || req.originalUrl.split('?')[0] || '/'
       const fallback = entityFromPath(path)
@@ -243,6 +250,7 @@ export function auditMiddleware(db: DatabaseSync) {
         ip: req.ip || req.socket.remoteAddress || '',
         userAgent: req.get('user-agent') || '',
         details: {
+          ...overrideDetails,
           method: req.method,
           path,
           status: res.statusCode,

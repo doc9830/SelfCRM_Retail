@@ -24,6 +24,7 @@ export type RouteName =
   | 'promoCodes'
   | 'clients'
   | 'client'
+  | 'import'
   | 'points'
   | 'equipment'
   | 'users'
@@ -82,6 +83,8 @@ export function parseRoute(hash: string): Route {
       // #/clients — список, #/clients/new — форма, #/clients/<id> — карточка.
       if (second) return { name: 'client', id: second }
       return { name: 'clients', id: null }
+    case 'import':
+      return { name: 'import', id: null }
     case 'points':
       return { name: 'points', id: null }
     case 'equipment':

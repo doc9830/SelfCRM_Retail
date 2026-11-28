@@ -32,6 +32,7 @@ import { Preorders } from './screens/Preorders'
 import { PromoCodes } from './screens/PromoCodes'
 import { Clients } from './screens/Clients'
 import { ClientDetail } from './screens/ClientDetail'
+import { ImportData } from './screens/ImportData'
 import { Equipment } from './screens/Equipment'
 
 // Порядок загрузки: спрашиваем состояние сервера, затем показываем мастер
@@ -60,6 +61,7 @@ const TITLES: Record<RouteName, string> = {
   promoCodes: 'Промокоды',
   clients: 'Клиенты',
   client: 'Карточка клиента',
+  import: 'Импорт данных',
   points: 'Торговые точки',
   equipment: 'Оборудование',
   users: 'Пользователи',
@@ -191,6 +193,14 @@ function Shell() {
   if (route.name === 'audit' && !can('auditView')) {
     return <Redirect to={{ name: 'dashboard', id: null }} />
   }
+  if (
+    route.name === 'import' &&
+    !can('catalogManage') &&
+    !can('customersManage') &&
+    !can('stockAdjust')
+  ) {
+    return <Redirect to={{ name: 'dashboard', id: null }} />
+  }
 
   // Печать — отдельная страница: без меню, чтобы на бумагу не попал интерфейс.
   if (route.name === 'print') {
@@ -231,6 +241,7 @@ function Shell() {
       {route.name === 'promoCodes' && <PromoCodes />}
       {route.name === 'clients' && <Clients />}
       {route.name === 'client' && <ClientDetail id={route.id ?? 'new'} />}
+      {route.name === 'import' && <ImportData />}
       {route.name === 'points' && <Points />}
       {route.name === 'equipment' && <Equipment />}
       {route.name === 'users' && <Users />}

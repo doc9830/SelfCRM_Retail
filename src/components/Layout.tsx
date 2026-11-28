@@ -65,6 +65,10 @@ export function Layout({ route, title, children }: { route: Route; title: string
     ...(can('documentsView') || can('reportsView')
       ? [{ name: 'documents' as RouteName, label: 'Документы', icon: 'doc' as IconName }]
       : []),
+    // Импорт нужен только тем, кто может менять товары, клиентов или остатки.
+    ...(can('catalogManage') || can('customersManage') || can('stockAdjust')
+      ? [{ name: 'import' as RouteName, label: 'Импорт данных', icon: 'upload' as IconName }]
+      : []),
     ...(can('pointsManage') ? [{ name: 'points' as RouteName, label: 'Точки', icon: 'map-pin' as IconName }] : []),
     // Оборудование — фискальные регистраторы; право отдельное, продавцу не нужно.
     ...(can('fiscalManage')

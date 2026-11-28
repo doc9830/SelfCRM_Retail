@@ -10,6 +10,7 @@ import { LoginLimiter, pruneExpiredSessions } from './auth.js'
 import { startBackupScheduler } from './backup.js'
 import { pruneAudit } from './audit.js'
 import { openDatabaseHandle } from './db.js'
+import { pruneImports } from './imports.js'
 import { lanAddresses, loadConfig } from './env.js'
 import { securityHeaders } from './security.js'
 import { isInitialized, setupFromEnv } from './setup.js'
@@ -26,7 +27,9 @@ const dbHandle = openDatabaseHandle(config.dbFile)
 const db = dbHandle.db
 pruneExpiredSessions(db)
 pruneAudit(db)
+pruneImports(db)
 setInterval(() => pruneAudit(db), 24 * 60 * 60 * 1000).unref()
+setInterval(() => pruneImports(db), 24 * 60 * 60 * 1000).unref()
 
 // Установку можно пройти и без веб-мастера: docker run -e SELCRM_ADMIN_LOGIN ... 
 try {

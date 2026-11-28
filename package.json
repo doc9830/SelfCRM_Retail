@@ -1,7 +1,7 @@
 {
   "name": "selfcrm-retail",
   "private": true,
-  "version": "1.4.1",
+  "version": "1.5.0",
   "description": "SelfCRM Retail — браузерная CRM для ритейла: касса и продажи, клиенты, торговые точки, склады, перемещения, права пользователей, печать документов и чеков",
   "license": "UNLICENSED",
   "type": "module",
@@ -43,7 +43,8 @@
   "dependencies": {
     "express": "^4.21.2",
     "react": "^18.3.1",
-    "react-dom": "^18.3.1"
+    "react-dom": "^18.3.1",
+    "read-excel-file": "^9.3.20"
   },
   "devDependencies": {
     "@types/express": "^4.17.21",
